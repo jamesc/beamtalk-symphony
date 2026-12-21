@@ -102,3 +102,66 @@ TestCase subclass: WorkspaceManagerTest
     wrapped := wm wrapPathError: err
     self assert: wrapped kind equals: "path_resolution_failed"
     self assert: wrapped detail equals: err displayString
+
+  // --- Identifiers that would escape the root ---
+  // The root is nested inside tmpDir so that even a failing check can only
+  // create or delete inside tmpDir.
+  nestedManager -> WorkspaceManager =>
+    File mkdirAll: self.tmpDir ++ "/outer/root/OTHER-1"
+    File writeAll: self.tmpDir ++ "/outer/sentinel.txt" contents: "keep"
+    WorkspaceManager new: #{
+      #root => self.tmpDir ++ "/outer/root",
+      #hooksAfterCreate => "touch hook_ran.txt",
+      #hooksBeforeRemove => "touch remove_hook_ran.txt"
+    }
+
+  assertUntouched =>
+    self assert: (File exists: self.tmpDir ++ "/outer/sentinel.txt")
+    self assert: (File isDirectory: self.tmpDir ++ "/outer/root/OTHER-1")
+    self deny: (File exists: self.tmpDir ++ "/outer/hook_ran.txt")
+    self deny: (File exists: self.tmpDir ++ "/outer/root/hook_ran.txt")
+    self deny: (File exists: self.tmpDir ++ "/outer/remove_hook_ran.txt")
+    self deny: (File exists: self.tmpDir ++ "/outer/root/remove_hook_ran.txt")
+
+  testCreateRejectsTraversalIdentifiers =>
+    wm := self nestedManager
+    #("..", ".", "a/../..", "") do: [:identifier |
+      result := wm createForIssue: identifier
+      self assert: result isError
+      self assert: result error kind equals: "invalid_path"
+    ]
+    self assertUntouched
+
+  testRemoveRejectsTraversalIdentifiers =>
+    wm := self nestedManager
+    #("..", ".", "a/../..", "") do: [:identifier |
+      result := wm removeWorkspace: identifier
+      self assert: result isError
+      self assert: result error kind equals: "invalid_path"
+      self assertUntouched
+    ]
+
+  testValidateCwdRejectsTraversalIdentifiers =>
+    wm := self nestedManager
+    #("..", ".", "a/../..", "") do: [:identifier |
+      result := wm validateCwd: (wm workspacePath: identifier) forIssue: identifier
+      self assert: result isError
+      self assert: result error kind equals: "invalid_path"
+    ]
+
+  testDottedIdentifiersAreStillAccepted =>
+    wm := self nestedManager
+    #("...", "..a", ".hidden", "v1.2") do: [:identifier |
+      self assert: (wm createForIssue: identifier) isOk
+      self assert: (wm removeWorkspace: identifier) isOk
+    ]
+    self assert: (File exists: self.tmpDir ++ "/outer/sentinel.txt")
+
+  testContainmentResolvesDotSegments =>
+    wm := self nestedManager
+    root := self.tmpDir ++ "/outer/root"
+    self assert: (wm validateContainment: root ++ "/..") isError
+    self assert: (wm validateContainment: root ++ "/.") isError
+    self assert: (wm validateContainment: root ++ "/a/../..") isError
+    self assert: (wm validateContainment: root ++ "/../root-evil") isError
+    self assert: (wm validateContainment: root ++ "/a/../OTHER-1") isOk

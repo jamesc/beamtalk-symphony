@@ -30,6 +30,19 @@ typed Value subclass: WorkspaceManager
     key := self sanitizeIdentifier: identifier
     self.root ++ "/" ++ key
 
+  /// Rejects identifiers that do not name a directory of their own: empty, or
+  /// with a `.` or `..` path segment. Sanitising leaves `.` and `..` unchanged,
+  /// so they would otherwise resolve to the root or its parent.
+  validateIdentifier: identifier :: String -> Result(Boolean, WorkspaceError) =>
+    segments := identifier split: "/"
+    unsafe := identifier isEmpty or: [(segments includes: ".") or: [segments includes: ".."]]
+    unsafe ifFalse: [^Result ok: true]
+    Result error: (WorkspaceError
+      invalidPath: "identifier is empty or contains a . or .. segment"
+      workspace: (self workspacePath: identifier)
+      root: self.root
+    )
+
   /// Wraps a generic File-operation Error as a WorkspaceError.
   wrapPathError: e :: Error -> WorkspaceError =>
     WorkspaceError pathResolutionFailed: e displayString
@@ -41,26 +54,48 @@ typed Value subclass: WorkspaceManager
         andThen: [:absWs | self checkContainment: absRoot workspace: absWs]
     ]
 
+  /// Succeeds when `absWs` is strictly inside `absRoot` once `.` and `..`
+  /// segments are resolved. `File absolutePath:` leaves them in place.
   checkContainment: absRoot :: String
       workspace: absWs :: String -> Result(Boolean, WorkspaceError) =>
-    (absWs startsWith: absRoot ++ "/") ifTrue: [^Result ok: true]
-    absWs == absRoot ifTrue: [
+    normalRoot := self normalizePath: absRoot
+    normalWs := self normalizePath: absWs
+    prefix := normalRoot == "/" ifTrue: ["/"] ifFalse: [normalRoot ++ "/"]
+    normalWs == normalRoot ifTrue: [
       ^Result error: (WorkspaceError
         invalidPath: "workspace path equals root"
         workspace: absWs
         root: absRoot
       )
     ]
+    (normalWs startsWith: prefix) ifTrue: [^Result ok: true]
     Result error: (WorkspaceError
       invalidPath: "workspace path outside root"
       workspace: absWs
       root: absRoot
     )
 
+  /// Collapses `.` and `..` segments of an absolute path without touching disk.
+  normalizePath: path :: String -> String =>
+    parts := (path split: "/")
+      inject: #()
+      into: [:acc :segment |
+        segment match: [
+          "" -> acc;
+          "." -> acc;
+          ".." -> acc isEmpty ifTrue: [acc] ifFalse: [acc take: acc size - 1];
+          _ -> acc ++ #(segment)
+        ]
+      ]
+    "/" ++ (parts join: "/")
+
   // --- Create or reuse ---
 
   /// Creates or reuses a workspace directory for the issue, running after_create hook.
   createForIssue: identifier :: String -> Result(Dictionary, WorkspaceError) =>
+    valid := self validateIdentifier: identifier
+    valid isError ifTrue: [^valid]
+
     wsPath := self workspacePath: identifier
     containment := self validateContainment: wsPath
     containment isError ifTrue: [^containment]
@@ -125,7 +160,13 @@ typed Value subclass: WorkspaceManager
 
   /// Runs the before_remove hook and deletes the workspace directory.
   removeWorkspace: identifier :: String -> Result(Boolean, WorkspaceError) =>
+    valid := self validateIdentifier: identifier
+    valid isError ifTrue: [^valid]
+
     wsPath := self workspacePath: identifier
+    containment := self validateContainment: wsPath
+    containment isError ifTrue: [^containment]
+
     (File isDirectory: wsPath) ifFalse: [^Result ok: true]
     self runBeforeRemove: wsPath
     File deleteAll: wsPath
@@ -133,6 +174,9 @@ typed Value subclass: WorkspaceManager
 
   // --- Validation for agent launch ---
   validateCwd: cwd :: String forIssue: identifier :: String -> Result(Boolean, WorkspaceError) =>
+    valid := self validateIdentifier: identifier
+    valid isError ifTrue: [^valid]
+
     expected := self workspacePath: identifier
     ((File absolutePath: expected) mapError: [:e | self wrapPathError: e]) andThen: [:absExpected |
       ((File absolutePath: cwd) mapError: [:e | self wrapPathError: e])
