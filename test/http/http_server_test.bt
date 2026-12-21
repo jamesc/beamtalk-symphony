@@ -30,7 +30,8 @@ TestCase subclass: HttpServerTest
     resp perform: #body
 
   /// Helper: get response body as JSON from a Result<HTTPResponse>.
-  jsonFrom: result :: Result -> Dictionary =>
+  /// Values are deliberately `Dynamic`: a JSON object mixes numbers, strings and nested objects.
+  jsonFrom: result :: Result -> Dictionary(String, Dynamic) =>
     resp := self assertOk: result
     self assertOk: (resp perform: #bodyAsJson)
 
