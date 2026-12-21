@@ -1,18 +1,19 @@
 // Copyright 2026 James Casey
 // SPDX-License-Identifier: Apache-2.0
 
+/// The callback `WorkflowWatcher` calls with the reloaded config and prompt.
+type ReloadCallback = Block(ResolvedConfig, String, Object)
 /// WorkflowWatcher — polls WORKFLOW.md for modification time changes
 /// and triggers a config/prompt reload callback on change.
 typed Actor subclass: WorkflowWatcher
   state: path :: String
   state: lastModified :: DateTime | Nil = nil
   state: pollIntervalMs :: Integer = 5000
-  state: onReload :: Block(ResolvedConfig, String, Object) | Nil = nil
+  state: onReload :: ReloadCallback | Nil = nil
   state: lastReloadError :: String | Nil = nil
 
   /// Starts polling the given path for changes, calling callback on reload.
-  class start: path :: String
-      onReload: callback :: Block(ResolvedConfig, String, Object) -> WorkflowWatcher =>
+  class start: path :: String onReload: callback :: ReloadCallback -> WorkflowWatcher =>
     watcher := self spawnWith: #{#path => path, #onReload => callback, #pollIntervalMs => 5000}
     watcher schedulePoll!
     watcher
@@ -21,7 +22,7 @@ typed Actor subclass: WorkflowWatcher
   initialize -> Nil => self schedulePoll!
 
   /// Sets the reload callback (used by supervisor initialize: to wire children).
-  onReload: callback :: Block(ResolvedConfig, String, Object) -> Block(ResolvedConfig, String, Object) =>
+  onReload: callback :: ReloadCallback -> ReloadCallback =>
     self.onReload := callback
 
   schedulePoll -> Timer =>
