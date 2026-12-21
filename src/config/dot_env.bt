@@ -6,15 +6,11 @@ typed Object subclass: DotEnv
 
   /// Reads the .env file at path and sets each KEY=VALUE in the OS environment.
   class load: path :: String -> Result(Integer, Error) =>
-    (File readAll: path) ifOk: [:content |
-      self parseAndLoad: content
-    ] ifError: [:_e | Result ok: 0]
+    (File readAll: path) ifOk: [:content | self parseAndLoad: content] ifError: [:_e | Result ok: 0]
 
   class parseAndLoad: content :: String -> Result(Integer, Error) =>
     count := 0
-    content lines do: [:line |
-      (self loadLine: line) ifTrue: [count := count + 1]
-    ]
+    content lines do: [:line | (self loadLine: line) ifTrue: [count := count + 1]]
     Result ok: count
 
   /// Sets the variable on a KEY=VALUE line; answers whether one was set.

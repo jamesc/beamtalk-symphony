@@ -11,12 +11,9 @@ typed Actor subclass: WorkflowWatcher
   state: lastReloadError :: String | Nil = nil
 
   /// Starts polling the given path for changes, calling callback on reload.
-  class start: path :: String onReload: callback :: Block(ResolvedConfig, String, Object) -> WorkflowWatcher =>
-    watcher := self spawnWith: #{
-      #path => path,
-      #onReload => callback,
-      #pollIntervalMs => 5000
-    }
+  class start: path :: String
+      onReload: callback :: Block(ResolvedConfig, String, Object) -> WorkflowWatcher =>
+    watcher := self spawnWith: #{#path => path, #onReload => callback, #pollIntervalMs => 5000}
     watcher schedulePoll!
     watcher
 
@@ -39,11 +36,10 @@ typed Actor subclass: WorkflowWatcher
       ]
       ifFalse: [modTime /= self.lastModified]
 
-    changed
-      ifTrue: [
-        self.lastModified := modTime
-        self doReload
-      ]
+    changed ifTrue: [
+      self.lastModified := modTime
+      self doReload
+    ]
 
     self schedulePoll!
 
@@ -58,10 +54,9 @@ typed Actor subclass: WorkflowWatcher
         configResult := Config resolve: (wf at: "config")
         configResult isError
           ifTrue: [
-            Logger error: "workflow reload validation failed" metadata: #{
-              "path" => self.path,
-              "error" => configResult error displayString
-            }
+            Logger
+              error: "workflow reload validation failed"
+              metadata: #{"path" => self.path, "error" => configResult error displayString}
             configResult error displayString
           ]
           ifFalse: [
@@ -75,24 +70,21 @@ typed Actor subclass: WorkflowWatcher
                 ]
                   on: Error
                   do: [:e |
-                    Logger error: "workflow reload delivery failed" metadata: #{
-                      "path" => self.path,
-                      "error" => e message
-                    }
+                    Logger
+                      error: "workflow reload delivery failed"
+                      metadata: #{"path" => self.path, "error" => e message}
                     e message
                   ]
               ]
-            delivered isNil ifTrue: [
-              Logger info: "workflow reloaded" metadata: #{"path" => self.path}
-            ]
+            delivered isNil
+              ifTrue: [Logger info: "workflow reloaded" metadata: #{"path" => self.path}]
             delivered
           ]
       ]
       ifError: [:e |
-        Logger error: "workflow reload failed" metadata: #{
-          "path" => self.path,
-          "error" => e displayString
-        }
+        Logger
+          error: "workflow reload failed"
+          metadata: #{"path" => self.path, "error" => e displayString}
         e displayString
       ]
     self.lastReloadError := outcome

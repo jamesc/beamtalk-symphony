@@ -65,45 +65,28 @@ typed Value subclass: Config
 
   // --- Tracker ---
   trackerKind -> String | Nil =>
-    val := self
-      nested: "tracker"
-      key: "kind"
-      default: nil
+    val := self nested: "tracker" key: "kind" default: nil
     self coerceStringOrNil: val
 
   trackerEndpoint -> String =>
     kind := self trackerKind
-    defaultEndpoint := kind == "linear" ifTrue: [
-      "https://api.linear.app/graphql"
-    ] ifFalse: [""]
-    val := self
-      nested: "tracker"
-      key: "endpoint"
-      default: defaultEndpoint
+    defaultEndpoint := kind == "linear" ifTrue: ["https://api.linear.app/graphql"] ifFalse: [""]
+    val := self nested: "tracker" key: "endpoint" default: defaultEndpoint
     self coerceString: val default: defaultEndpoint
 
   trackerApiKey -> String | Nil =>
-    raw := self
-      nested: "tracker"
-      key: "api_key"
-      default: nil
-    raw isNil
-      ifTrue: [
-        // Try canonical env var for linear
-        self trackerKind == "linear" ifTrue: [
-          ^self resolveEnv: "$LINEAR_API_KEY"
-        ]
-        ^nil
-      ]
+    raw := self nested: "tracker" key: "api_key" default: nil
+    raw isNil ifTrue: [
+      // Try canonical env var for linear
+      self trackerKind == "linear" ifTrue: [^self resolveEnv: "$LINEAR_API_KEY"]
+      ^nil
+    ]
     (raw isKindOf: String) ifFalse: [^nil]
     (raw startsWith: "$") ifTrue: [^self resolveEnv: raw]
     raw
 
   trackerProjectSlug -> String | Nil =>
-    raw := self
-      nested: "tracker"
-      key: "project_slug"
-      default: nil
+    raw := self nested: "tracker" key: "project_slug" default: nil
     raw isNil ifTrue: [^nil]
     (raw isKindOf: String) ifFalse: [^nil]
     (raw startsWith: "$") ifTrue: [^self resolveEnv: raw]
@@ -111,221 +94,135 @@ typed Value subclass: Config
 
   trackerActiveStates -> List(String) =>
     default := #("Todo", "In Progress")
-    val := self
-      nested: "tracker"
-      key: "active_states"
-      default: default
+    val := self nested: "tracker" key: "active_states" default: default
     self coerceStringList: val default: default
 
   trackerTerminalStates -> List(String) =>
     default := #("Closed", "Cancelled", "Canceled", "Duplicate", "Done")
-    val := self
-      nested: "tracker"
-      key: "terminal_states"
-      default: default
+    val := self nested: "tracker" key: "terminal_states" default: default
     self coerceStringList: val default: default
 
   // --- Polling ---
   pollIntervalMs -> Integer =>
-    val := self
-      nested: "polling"
-      key: "interval_ms"
-      default: 30000
+    val := self nested: "polling" key: "interval_ms" default: 30000
     (self coerceInt: val default: 30000) ifNil: [30000]
 
   // --- Workspace ---
   workspaceRoot -> String =>
     defaultRoot := File tempDirectory ++ "/symphony_workspaces"
-    raw := self
-      nested: "workspace"
-      key: "root"
-      default: nil
+    raw := self nested: "workspace" key: "root" default: nil
     raw isNil ifTrue: [^defaultRoot]
-    (raw isKindOf: String)
-      ifTrue: [
-        (raw startsWith: "$")
-          ifTrue: [
-            resolved := self resolveEnv: raw
-            resolved isNil ifFalse: [^self expandHome: resolved]
-            ^raw
-          ]
-        ^self expandHome: raw
+    (raw isKindOf: String) ifTrue: [
+      (raw startsWith: "$") ifTrue: [
+        resolved := self resolveEnv: raw
+        resolved isNil ifFalse: [^self expandHome: resolved]
+        ^raw
       ]
+      ^self expandHome: raw
+    ]
     defaultRoot
 
   // --- Agent ---
   maxConcurrentAgents -> Integer =>
-    val := self
-      nested: "agent"
-      key: "max_concurrent_agents"
-      default: 10
+    val := self nested: "agent" key: "max_concurrent_agents" default: 10
     (self coerceInt: val default: 10) ifNil: [10]
 
   maxRetryBackoffMs -> Integer =>
-    val := self
-      nested: "agent"
-      key: "max_retry_backoff_ms"
-      default: 300000
+    val := self nested: "agent" key: "max_retry_backoff_ms" default: 300000
     (self coerceInt: val default: 300000) ifNil: [300000]
 
   maxTurns -> Integer =>
-    val := self
-      nested: "agent"
-      key: "max_turns"
-      default: 20
+    val := self nested: "agent" key: "max_turns" default: 20
     (self coerceInt: val default: 20) ifNil: [20]
 
   maxConcurrentAgentsByState -> Dictionary(String, Integer) =>
-    raw := self
-      nested: "agent"
-      key: "max_concurrent_agents_by_state"
-      default: #{}
+    raw := self nested: "agent" key: "max_concurrent_agents_by_state" default: #{}
     (raw isKindOf: Dictionary) ifFalse: [^#{}]
     result := #{}
-    raw keys
-      do: [:k |
-        v := self coerceInt: (raw at: k) default: nil
-        (v notNil and: [
-          v > 0
-        ]) ifTrue: [result := result at: k lowercase put: v]
-      ]
+    raw keys do: [:k |
+      v := self coerceInt: (raw at: k) default: nil
+      (v notNil and: [v > 0]) ifTrue: [result := result at: k lowercase put: v]
+    ]
     result
 
   // --- Codex ---
   codexCommand -> String =>
-    val := self
-      nested: "codex"
-      key: "command"
-      default: "codex app-server"
+    val := self nested: "codex" key: "command" default: "codex app-server"
     self coerceString: val default: "codex app-server"
 
   codexApprovalPolicy -> String | Nil =>
-    val := self
-      nested: "codex"
-      key: "approval_policy"
-      default: nil
+    val := self nested: "codex" key: "approval_policy" default: nil
     self coerceStringOrNil: val
 
   codexThreadSandbox -> String | Nil =>
-    val := self
-      nested: "codex"
-      key: "thread_sandbox"
-      default: nil
+    val := self nested: "codex" key: "thread_sandbox" default: nil
     self coerceStringOrNil: val
 
   codexTurnSandboxPolicy -> String | Nil =>
-    val := self
-      nested: "codex"
-      key: "turn_sandbox_policy"
-      default: nil
+    val := self nested: "codex" key: "turn_sandbox_policy" default: nil
     self coerceStringOrNil: val
 
   codexTurnTimeoutMs -> Integer =>
-    val := self
-      nested: "codex"
-      key: "turn_timeout_ms"
-      default: 3600000
+    val := self nested: "codex" key: "turn_timeout_ms" default: 3600000
     (self coerceInt: val default: 3600000) ifNil: [3600000]
 
   codexReadTimeoutMs -> Integer =>
-    val := self
-      nested: "codex"
-      key: "read_timeout_ms"
-      default: 5000
+    val := self nested: "codex" key: "read_timeout_ms" default: 5000
     (self coerceInt: val default: 5000) ifNil: [5000]
 
   codexStallTimeoutMs -> Integer =>
-    val := self
-      nested: "codex"
-      key: "stall_timeout_ms"
-      default: 300000
+    val := self nested: "codex" key: "stall_timeout_ms" default: 300000
     (self coerceInt: val default: 300000) ifNil: [300000]
 
   // --- Agent backend (BT-4155) ---
   agentBackend -> String =>
-    val := self
-      nested: "agent"
-      key: "backend"
-      default: "codex"
+    val := self nested: "agent" key: "backend" default: "codex"
     self coerceString: val default: "codex"
 
   // --- Claude ---
   claudeCommand -> String =>
-    val := self
-      nested: "claude"
-      key: "command"
-      default: "claude"
+    val := self nested: "claude" key: "command" default: "claude"
     self coerceString: val default: "claude"
 
   claudePermissionMode -> String =>
-    val := self
-      nested: "claude"
-      key: "permission_mode"
-      default: "acceptEdits"
+    val := self nested: "claude" key: "permission_mode" default: "acceptEdits"
     self coerceString: val default: "acceptEdits"
 
   claudeAllowedTools -> List(String) =>
-    val := self
-      nested: "claude"
-      key: "allowed_tools"
-      default: #()
+    val := self nested: "claude" key: "allowed_tools" default: #()
     self coerceStringList: val default: #()
 
   claudeDisallowedTools -> List(String) =>
-    val := self
-      nested: "claude"
-      key: "disallowed_tools"
-      default: #()
+    val := self nested: "claude" key: "disallowed_tools" default: #()
     self coerceStringList: val default: #()
 
   claudeTurnTimeoutMs -> Integer =>
-    val := self
-      nested: "claude"
-      key: "turn_timeout_ms"
-      default: 3600000
+    val := self nested: "claude" key: "turn_timeout_ms" default: 3600000
     (self coerceInt: val default: 3600000) ifNil: [3600000]
 
   claudeReadTimeoutMs -> Integer =>
-    val := self
-      nested: "claude"
-      key: "read_timeout_ms"
-      default: 5000
+    val := self nested: "claude" key: "read_timeout_ms" default: 5000
     (self coerceInt: val default: 5000) ifNil: [5000]
 
   // --- Hooks ---
   hooksAfterCreate -> String | Nil =>
-    val := self
-      nested: "hooks"
-      key: "after_create"
-      default: nil
+    val := self nested: "hooks" key: "after_create" default: nil
     self coerceStringOrNil: val
 
   hooksBeforeRun -> String | Nil =>
-    val := self
-      nested: "hooks"
-      key: "before_run"
-      default: nil
+    val := self nested: "hooks" key: "before_run" default: nil
     self coerceStringOrNil: val
 
   hooksAfterRun -> String | Nil =>
-    val := self
-      nested: "hooks"
-      key: "after_run"
-      default: nil
+    val := self nested: "hooks" key: "after_run" default: nil
     self coerceStringOrNil: val
 
   hooksBeforeRemove -> String | Nil =>
-    val := self
-      nested: "hooks"
-      key: "before_remove"
-      default: nil
+    val := self nested: "hooks" key: "before_remove" default: nil
     self coerceStringOrNil: val
 
   hooksTimeoutMs -> Integer =>
-    val := self
-      nested: "hooks"
-      key: "timeout_ms"
-      default: 60000
+    val := self nested: "hooks" key: "timeout_ms" default: 60000
     result := (self coerceInt: val default: 60000) ifNil: [60000]
     result > 0 ifTrue: [result] ifFalse: [60000]
 
@@ -343,54 +240,26 @@ typed Value subclass: Config
   /// Checks that all required config fields are present and valid for dispatch.
   validate -> Result(Boolean, Dictionary) =>
     kind := self trackerKind
-    kind isNil ifTrue: [
-      ^Result error: #{"check" => "tracker.kind", "reason" => "missing"}
+    kind isNil ifTrue: [^Result error: #{"check" => "tracker.kind", "reason" => "missing"}]
+    kind == "linear" ifFalse: [
+      ^Result error: #{"check" => "tracker.kind", "reason" => "unsupported: " ++ kind asString}
     ]
-    kind == "linear"
-      ifFalse: [
-        ^Result error: #{
-          "check" => "tracker.kind",
-          "reason" => "unsupported: " ++ kind asString
-        }
-      ]
 
     apiKey := self trackerApiKey
-    apiKey isNil
-      ifTrue: [
-        ^Result error: #{
-          "check" => "tracker.api_key",
-          "reason" => "missing after resolution"
-        }
-      ]
-    apiKey == ""
-      ifTrue: [
-        ^Result error: #{
-          "check" => "tracker.api_key",
-          "reason" => "missing after resolution"
-        }
-      ]
+    apiKey isNil ifTrue: [
+      ^Result error: #{"check" => "tracker.api_key", "reason" => "missing after resolution"}
+    ]
+    apiKey == "" ifTrue: [
+      ^Result error: #{"check" => "tracker.api_key", "reason" => "missing after resolution"}
+    ]
 
     slug := self trackerProjectSlug
-    slug isNil ifTrue: [
-      ^Result error: #{"check" => "tracker.project_slug", "reason" => "missing"}
-    ]
-    slug == "" ifTrue: [
-      ^Result error: #{"check" => "tracker.project_slug", "reason" => "missing"}
-    ]
+    slug isNil ifTrue: [^Result error: #{"check" => "tracker.project_slug", "reason" => "missing"}]
+    slug == "" ifTrue: [^Result error: #{"check" => "tracker.project_slug", "reason" => "missing"}]
 
     cmd := self codexCommand
-    cmd isNil ifTrue: [
-      ^Result error: #{
-        "check" => "codex.command",
-        "reason" => "missing or empty"
-      }
-    ]
-    cmd == "" ifTrue: [
-      ^Result error: #{
-        "check" => "codex.command",
-        "reason" => "missing or empty"
-      }
-    ]
+    cmd isNil ifTrue: [^Result error: #{"check" => "codex.command", "reason" => "missing or empty"}]
+    cmd == "" ifTrue: [^Result error: #{"check" => "codex.command", "reason" => "missing or empty"}]
 
     Result ok: true
 
@@ -404,9 +273,7 @@ typed Value subclass: Config
 
   resolveEnv: varExpr :: String | Nil -> String | Nil =>
     varExpr isNil ifTrue: [^nil]
-    name := (varExpr startsWith: "$") ifTrue: [
-      varExpr drop: 1
-    ] ifFalse: [varExpr]
+    name := (varExpr startsWith: "$") ifTrue: [varExpr drop: 1] ifFalse: [varExpr]
     name isEmpty ifTrue: [^nil]
     val := System getEnv: name
     val isNil ifTrue: [^nil]
@@ -414,18 +281,16 @@ typed Value subclass: Config
     val
 
   expandHome: path :: String -> String =>
-    (path startsWith: "~/")
-      ifTrue: [
-        home := System getEnv: "HOME"
-        home isNil ifTrue: [^path]
-        ^home ++ (path drop: 1)
-      ]
-    path == "~"
-      ifTrue: [
-        home := System getEnv: "HOME"
-        home isNil ifTrue: [^path]
-        ^home
-      ]
+    (path startsWith: "~/") ifTrue: [
+      home := System getEnv: "HOME"
+      home isNil ifTrue: [^path]
+      ^home ++ (path drop: 1)
+    ]
+    path == "~" ifTrue: [
+      home := System getEnv: "HOME"
+      home isNil ifTrue: [^path]
+      ^home
+    ]
     path
 
   coerceInt: val :: Object | Nil default: default :: Integer | Nil -> Integer | Nil =>

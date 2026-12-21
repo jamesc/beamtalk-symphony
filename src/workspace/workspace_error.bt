@@ -10,13 +10,10 @@ typed AgentError subclass: WorkspaceError
   field: exitCode :: Integer | Nil = nil
   field: output :: String | Nil = nil
 
-  class invalidPath: detail :: String workspace: ws :: String root: root :: String -> WorkspaceError =>
-    self new: #{
-      #kind => "invalid_path",
-      #detail => detail,
-      #workspace => ws,
-      #root => root
-    }
+  class invalidPath: detail :: String
+      workspace: ws :: String
+      root: root :: String -> WorkspaceError =>
+    self new: #{#kind => "invalid_path", #detail => detail, #workspace => ws, #root => root}
 
   class createError: detail :: Object -> WorkspaceError =>
     self new: #{#kind => "create_error", #detail => detail}
@@ -24,21 +21,13 @@ typed AgentError subclass: WorkspaceError
   class hookFailed: detail :: Object phase: phase :: String -> WorkspaceError =>
     self new: #{#kind => "hook_" ++ phase, #detail => detail}
 
-  class hookError: detail :: String exitCode: exitCode :: Integer output: output :: String -> WorkspaceError =>
-    self
-      new: #{
-        #kind => "hook_error",
-        #detail => detail,
-        #exitCode => exitCode,
-        #output => output
-      }
+  class hookError: detail :: String
+      exitCode: exitCode :: Integer
+      output: output :: String -> WorkspaceError =>
+    self new: #{#kind => "hook_error", #detail => detail, #exitCode => exitCode, #output => output}
 
   class invalidCwd: expected :: String actual: actual :: String -> WorkspaceError =>
-    self new: #{
-      #kind => "invalid_cwd",
-      #expected => expected,
-      #actual => actual
-    }
+    self new: #{#kind => "invalid_cwd", #expected => expected, #actual => actual}
 
   class pathResolutionFailed: detail :: Object -> WorkspaceError =>
     self new: #{#kind => "path_resolution_failed", #detail => detail}

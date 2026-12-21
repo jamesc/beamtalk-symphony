@@ -12,12 +12,9 @@ TestCase subclass: SnapshotTest
 
   testGeneratedJsonRoundTrips =>
     parsed :: Dictionary := (Json parse: (Json generate: Snapshot empty)) unwrap
-    self assert: (parsed at: "counts") equals: #{
-      "running" => 0,
-      "retrying" => 0
-    }
-    self assert: (parsed at: "codex_totals") equals: #{
-      "input_tokens" => 0,
-      "output_tokens" => 0,
-      "total_tokens" => 0
-    }
+    self
+      assert: (parsed at: "counts")
+      equals: #{"running" => 0, "retrying" => 0}
+    self
+      assert: (parsed at: "codex_totals")
+      equals: #{"input_tokens" => 0, "output_tokens" => 0, "total_tokens" => 0}

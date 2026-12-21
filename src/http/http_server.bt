@@ -32,19 +32,15 @@ typed Actor subclass: HttpServer
     result := [HTTPServer start: self.port handler: router]
       on: Error
       do: [:e |
-        Logger error: "http server failed to start" metadata: #{
-          "port" => self.port displayString,
-          "error" => e message
-        }
+        Logger
+          error: "http server failed to start"
+          metadata: #{"port" => self.port displayString, "error" => e message}
         nil
       ]
-    result isNil
-      ifFalse: [
-        self.server := result
-        Logger info: "http server started" metadata: #{
-          "port" => self.server port displayString
-        }
-      ]
+    result isNil ifFalse: [
+      self.server := result
+      Logger info: "http server started" metadata: #{"port" => self.server port displayString}
+    ]
 
   actualPort -> Integer => self.server port
 
@@ -54,25 +50,17 @@ typed Actor subclass: HttpServer
   /// plug. Route order matters: `/api/v1/state` and `/api/v1/refresh` must
   /// be checked before the `/api/v1/:id` catch-all.
   buildRouter -> HTTPRouter =>
-    HTTPRouter
-      build: [:r |
-        r get: "/" handler: (self logged: [:req | self handleDashboard]);
-          get: "/api/v1/state" handler: (self logged: [:req |
-            self handleState
-          ]);
-          get: "/api/v1/refresh" handler: (self logged: [:req |
-            self handleRefresh
-          ]);
-          post: "/api/v1/refresh" handler: (self logged: [:req |
-            self handleRefresh
-          ]);
-          get: "/api/v1/:id" handler: (self logged: [:req |
-            self handleIssueDetail: (req param: "id")
-          ]);
-          notFound: (self logged: [:req |
-            self respond: 404 body: (self errorJson: "not_found" msg: "Not found")
-          ])
-      ]
+    HTTPRouter build: [:r |
+      r get: "/" handler: (self logged: [:req | self handleDashboard]);
+        get: "/api/v1/state" handler: (self logged: [:req | self handleState]);
+        get: "/api/v1/refresh" handler: (self logged: [:req | self handleRefresh]);
+        post: "/api/v1/refresh" handler: (self logged: [:req | self handleRefresh]);
+        get: "/api/v1/:id" handler: (self logged: [:req | self handleIssueDetail: (req param: "id")]
+        );
+        notFound: (self
+          logged: [:req | self respond: 404 body: (self errorJson: "not_found" msg: "Not found")]
+        )
+    ]
 
   /// Wraps `handler` with `RequestLogger` via `PlugChain`.
   logged: handler :: Block(HTTPRequest, HTTPResponse) -> Block(HTTPRequest, HTTPResponse) =>
@@ -108,17 +96,14 @@ typed Actor subclass: HttpServer
     runningRows := self renderRunningRows: runningList
     retryRows := self renderRetryRows: retryList
 
-    self dashboardHead
-      ++ (self dashboardHeader: runningCount retrying: retryingCount)
+    self dashboardHead ++ (self dashboardHeader: runningCount retrying: retryingCount)
       ++ (self dashboardTokens: totals)
       ++ (self dashboardRunningTable: runningRows count: runningCount)
-      ++ (self dashboardRetryTable: retryRows count: retryingCount)
-      ++ self dashboardFooter
+      ++ (self dashboardRetryTable: retryRows count: retryingCount) ++ self dashboardFooter
 
   dashboardHead -> String =>
     "<!DOCTYPE html><html><head><meta charset=utf-8><title>Symphony</title>"
-      ++ "<meta http-equiv=refresh content=5>"
-      ++ "<style>"
+      ++ "<meta http-equiv=refresh content=5>" ++ "<style>"
       ++ "* \{ margin: 0; padding: 0; box-sizing: border-box; }"
       ++ "body \{ font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif; background: #0f1117; color: #e1e4e8; padding: 24px; }"
       ++ "h1 \{ font-size: 24px; font-weight: 600; margin-bottom: 20px; color: #f0f0f0; }"
@@ -139,59 +124,44 @@ typed Actor subclass: HttpServer
       ++ ".badge-retry \{ background: #3d2e00; color: #d29922; }"
       ++ ".footer \{ margin-top: 24px; padding-top: 16px; border-top: 1px solid #21262d; font-size: 12px; color: #484f58; }"
       ++ "a \{ color: #58a6ff; text-decoration: none; }"
-      ++ "a:hover \{ text-decoration: underline; }"
-      ++ "</style></head><body>"
+      ++ "a:hover \{ text-decoration: underline; }" ++ "</style></head><body>"
 
   dashboardHeader: running :: Integer retrying: retrying :: Integer -> String =>
-    "<h1>Symphony</h1>"
-      ++ "<div class=stats>"
-      ++ "<div class='stat stat-running'><div class=stat-value>"
-      ++ running displayString
+    "<h1>Symphony</h1>" ++ "<div class=stats>"
+      ++ "<div class='stat stat-running'><div class=stat-value>" ++ running displayString
       ++ "</div><div class=stat-label>Running</div></div>"
-      ++ "<div class='stat stat-retry'><div class=stat-value>"
-      ++ retrying displayString
-      ++ "</div><div class=stat-label>Retrying</div></div>"
-      ++ "</div>"
+      ++ "<div class='stat stat-retry'><div class=stat-value>" ++ retrying displayString
+      ++ "</div><div class=stat-label>Retrying</div></div>" ++ "</div>"
 
   dashboardTokens: totals :: TokenUsage -> String =>
     input := totals input
     output := totals output
     total := totals total
-    "<div class=stats>"
-      ++ "<div class='stat stat-tokens'><div class=stat-value>"
-      ++ (self formatNumber: input)
-      ++ "</div><div class=stat-label>Input Tokens</div></div>"
-      ++ "<div class='stat stat-tokens'><div class=stat-value>"
-      ++ (self formatNumber: output)
+    "<div class=stats>" ++ "<div class='stat stat-tokens'><div class=stat-value>"
+      ++ (self formatNumber: input) ++ "</div><div class=stat-label>Input Tokens</div></div>"
+      ++ "<div class='stat stat-tokens'><div class=stat-value>" ++ (self formatNumber: output)
       ++ "</div><div class=stat-label>Output Tokens</div></div>"
-      ++ "<div class='stat stat-tokens'><div class=stat-value>"
-      ++ (self formatNumber: total)
-      ++ "</div><div class=stat-label>Total Tokens</div></div>"
-      ++ "</div>"
+      ++ "<div class='stat stat-tokens'><div class=stat-value>" ++ (self formatNumber: total)
+      ++ "</div><div class=stat-label>Total Tokens</div></div>" ++ "</div>"
 
   dashboardRunningTable: rows :: String count: count :: Integer -> String =>
-    "<h2>Running Agents ("
-      ++ count displayString
-      ++ ")</h2>"
+    "<h2>Running Agents (" ++ count displayString ++ ")</h2>"
       ++ (count == 0
         ifTrue: ["<div class=empty>No agents running</div>"]
         ifFalse: [
           "<table><tr><th>Issue</th><th>State</th><th>Turns</th><th>Last Event</th><th>Tokens</th></tr>"
-            ++ rows
-            ++ "</table>"
-        ])
+            ++ rows ++ "</table>"
+        ]
+      )
 
   dashboardRetryTable: rows :: String count: count :: Integer -> String =>
-    "<h2>Retry Queue ("
-      ++ count displayString
-      ++ ")</h2>"
+    "<h2>Retry Queue (" ++ count displayString ++ ")</h2>"
       ++ (count == 0
         ifTrue: ["<div class=empty>No retries pending</div>"]
         ifFalse: [
-          "<table><tr><th>Issue</th><th>Attempt</th><th>Error</th></tr>"
-            ++ rows
-            ++ "</table>"
-        ])
+          "<table><tr><th>Issue</th><th>Attempt</th><th>Error</th></tr>" ++ rows ++ "</table>"
+        ]
+      )
 
   dashboardFooter -> String =>
     "<div class=footer>Auto-refreshes every 5s · <a href=/api/v1/state>JSON API</a></div></body></html>"
@@ -204,33 +174,16 @@ typed Actor subclass: HttpServer
 
   renderRunningRow: r :: RunningSnapshotEntry -> String =>
     lastEvent := r lastEvent ifNil: ["—"]
-    "<tr><td><strong>"
-      ++ r issueIdentifier displayString
-      ++ "</strong></td>"
-      ++ "<td><span class='badge badge-running'>"
-      ++ r state displayString
-      ++ "</span></td>"
-      ++ "<td>"
-      ++ r turnCount displayString
-      ++ "</td>"
-      ++ "<td>"
-      ++ lastEvent displayString
-      ++ "</td>"
-      ++ "<td>"
-      ++ (self formatNumber: r tokens total)
-      ++ "</td></tr>"
+    "<tr><td><strong>" ++ r issueIdentifier displayString ++ "</strong></td>"
+      ++ "<td><span class='badge badge-running'>" ++ r state displayString ++ "</span></td>"
+      ++ "<td>" ++ r turnCount displayString ++ "</td>" ++ "<td>" ++ lastEvent displayString
+      ++ "</td>" ++ "<td>" ++ (self formatNumber: r tokens total) ++ "</td></tr>"
 
   renderRetryRow: r :: RetrySnapshotEntry -> String =>
     errorMsg := r error ifNil: ["—"]
-    "<tr><td><strong>"
-      ++ r issueIdentifier displayString
-      ++ "</strong></td>"
-      ++ "<td><span class='badge badge-retry'>"
-      ++ r attempt displayString
-      ++ "</span></td>"
-      ++ "<td>"
-      ++ errorMsg
-      ++ "</td></tr>"
+    "<tr><td><strong>" ++ r issueIdentifier displayString ++ "</strong></td>"
+      ++ "<td><span class='badge badge-retry'>" ++ r attempt displayString ++ "</span></td>"
+      ++ "<td>" ++ errorMsg ++ "</td></tr>"
 
   formatNumber: n :: Integer -> String =>
     n >= 1000000 ifTrue: [^(n / 1000000) displayString ++ "M"]
@@ -246,19 +199,12 @@ typed Actor subclass: HttpServer
 
   handleIssueDetail: identifier :: String -> HTTPResponse =>
     snapshot := self getSnapshot
-    found := snapshot running detect: [:r |
-      r issueIdentifier == identifier
-    ] ifNone: [nil]
+    found := snapshot running detect: [:r | r issueIdentifier == identifier] ifNone: [nil]
+    found isNil ifTrue: [
+      found := snapshot retrying detect: [:r | r issueIdentifier == identifier] ifNone: [nil]
+    ]
     found isNil
-      ifTrue: [
-        found := snapshot retrying detect: [:r |
-          r issueIdentifier == identifier
-        ] ifNone: [nil]
-      ]
-    found isNil
-      ifTrue: [
-        ^self respond: 404 body: (self errorJson: "issue_not_found" msg: "Issue not found")
-      ]
+      ifTrue: [^self respond: 404 body: (self errorJson: "issue_not_found" msg: "Issue not found")]
     self respond: 200 body: (Json generate: found)
 
   /// Returns current snapshot and signals data is fresh from last tick.

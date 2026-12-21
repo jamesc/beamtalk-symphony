@@ -9,24 +9,28 @@ typed Value subclass: CandidateFilter
   field: maxByState :: Dictionary = #{}
 
   /// Returns issues eligible for dispatch, respecting concurrency and state limits.
-  class eligible: issues :: List(Issue) running: running :: Dictionary claimed: claimed :: List(String) activeStates: activeStates :: List(String) terminalStates: terminalStates :: List(String) maxConcurrent: maxConcurrent :: Integer maxByState: maxByState :: Dictionary -> List(Issue) =>
-    filter := self
-      new: #{
-        #activeStates => activeStates,
-        #terminalStates => terminalStates,
-        #maxByState => maxByState
-      }
-    filter
-      doFilter: issues
-      running: running
-      claimed: claimed
-      maxConcurrent: maxConcurrent
+  class eligible: issues :: List(Issue)
+      running: running :: Dictionary
+      claimed: claimed :: List(String)
+      activeStates: activeStates :: List(String)
+      terminalStates: terminalStates :: List(String)
+      maxConcurrent: maxConcurrent :: Integer
+      maxByState: maxByState :: Dictionary -> List(Issue) =>
+    filter := self new: #{
+      #activeStates => activeStates,
+      #terminalStates => terminalStates,
+      #maxByState => maxByState
+    }
+    filter doFilter: issues running: running claimed: claimed maxConcurrent: maxConcurrent
 
   /// Sorts issues by priority (ascending), then created_at, then identifier.
   class sortForDispatch: issues :: List(Issue) -> List(Issue) =>
     (self new) doSort: issues
 
-  doFilter: issues :: List(Issue) running: running :: Dictionary claimed: claimed :: List(String) maxConcurrent: maxConcurrent :: Integer -> List(Issue) =>
+  doFilter: issues :: List(Issue)
+      running: running :: Dictionary
+      claimed: claimed :: List(String)
+      maxConcurrent: maxConcurrent :: Integer -> List(Issue) =>
     runningCount := running size
     availableGlobal := maxConcurrent - runningCount
     availableGlobal <= 0 ifTrue: [^#()]
@@ -34,24 +38,19 @@ typed Value subclass: CandidateFilter
     runningByState := self countRunningByState: running
     result := #()
     slots := 0
-    issues
-      do: [:issue |
-        (slots < availableGlobal
-          and: [
-            self
-              isEligible: issue
-              running: running
-              claimed: claimed
-              runningByState: runningByState
-          ])
-          ifTrue: [
-            result := result add: issue
-            slots := slots + 1
-            st := (issue state ifNil: [""]) lowercase
-            cur := runningByState at: st ifAbsent: [0]
-            runningByState := runningByState at: st put: cur + 1
-          ]
+    issues do: [:issue |
+      (slots < availableGlobal and: [
+        self isEligible: issue running: running claimed: claimed runningByState: runningByState
       ]
+      )
+        ifTrue: [
+          result := result add: issue
+          slots := slots + 1
+          st := (issue state ifNil: [""]) lowercase
+          cur := runningByState at: st ifAbsent: [0]
+          runningByState := runningByState at: st put: cur + 1
+        ]
+    ]
     result
 
   countRunningByState: running :: Dictionary -> Dictionary(String, Integer) =>
@@ -68,7 +67,10 @@ typed Value subclass: CandidateFilter
           ]
       ]
 
-  isEligible: issue :: Issue running: running :: Dictionary claimed: claimed :: List(String) runningByState: runningByState :: Dictionary -> Boolean =>
+  isEligible: issue :: Issue
+      running: running :: Dictionary
+      claimed: claimed :: List(String)
+      runningByState: runningByState :: Dictionary -> Boolean =>
     id := issue id
     id isNil ifTrue: [^false]
     identifier := issue identifier
@@ -82,41 +84,32 @@ typed Value subclass: CandidateFilter
     isActive := self.activeStates anySatisfy: [:s | s lowercase == stateLower]
     isActive ifFalse: [^false]
 
-    isTerminal := self.terminalStates anySatisfy: [:s |
-      s lowercase == stateLower
-    ]
+    isTerminal := self.terminalStates anySatisfy: [:s | s lowercase == stateLower]
     isTerminal ifTrue: [^false]
 
     (running includesKey: id) ifTrue: [^false]
     (claimed includes: id) ifTrue: [^false]
 
     // Per-state concurrency check
-    self.maxByState isEmpty
-      ifFalse: [
-        stateLimit := self.maxByState at: stateLower ifAbsent: [nil]
-        stateLimit isNil
-          ifFalse: [
-            stateCount := runningByState at: stateLower ifAbsent: [0]
-            stateCount >= stateLimit ifTrue: [^false]
-          ]
+    self.maxByState isEmpty ifFalse: [
+      stateLimit := self.maxByState at: stateLower ifAbsent: [nil]
+      stateLimit isNil ifFalse: [
+        stateCount := runningByState at: stateLower ifAbsent: [0]
+        stateCount >= stateLimit ifTrue: [^false]
       ]
+    ]
 
     // Blocker rule for Todo state
-    stateLower == "todo"
-      ifTrue: [
-        blockers := issue blockedBy
-        blockers isEmpty
-          ifFalse: [
-            hasNonTerminal := blockers
-              anySatisfy: [:b |
-                bState := b state
-                bState isNil ifTrue: [
-                  true
-                ] ifFalse: [(self isTerminalState: bState) not]
-              ]
-            hasNonTerminal ifTrue: [^false]
-          ]
+    stateLower == "todo" ifTrue: [
+      blockers := issue blockedBy
+      blockers isEmpty ifFalse: [
+        hasNonTerminal := blockers anySatisfy: [:b |
+          bState := b state
+          bState isNil ifTrue: [true] ifFalse: [(self isTerminalState: bState) not]
+        ]
+        hasNonTerminal ifTrue: [^false]
       ]
+    ]
 
     true
 
@@ -144,14 +137,12 @@ typed Value subclass: CandidateFilter
     // created_at oldest first
     cA := a createdAt
     cB := b createdAt
-    cA isNil
-      ifFalse: [
-        cB isNil
-          ifFalse: [
-            cA < cB ifTrue: [^true]
-            cA > cB ifTrue: [^false]
-          ]
+    cA isNil ifFalse: [
+      cB isNil ifFalse: [
+        cA < cB ifTrue: [^true]
+        cA > cB ifTrue: [^false]
       ]
+    ]
 
     // identifier lexicographic
     iA := a identifier ifNil: [""]

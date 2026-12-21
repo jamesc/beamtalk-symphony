@@ -23,13 +23,12 @@ typed Actor subclass: Orchestrator
       apiKey: config trackerApiKey
       projectSlug: config trackerProjectSlug
     wm := WorkspaceManager fromConfig: config
-    deps := OrchestratorDeps
-      new: #{
-        #config => config,
-        #linearClient => lc,
-        #workspaceManager => wm,
-        #promptTemplate => pt
-      }
+    deps := OrchestratorDeps new: #{
+      #config => config,
+      #linearClient => lc,
+      #workspaceManager => wm,
+      #promptTemplate => pt
+    }
     self spawnWith: #{#deps => deps}
 
   /// Lifecycle hook — starts the poll loop.
@@ -47,9 +46,7 @@ typed Actor subclass: Orchestrator
   terminate: _reason :: Object -> Nil =>
     self.pollTimerRef isNil ifFalse: [self.pollTimerRef cancel]
     self.running do: [:entry | entry worker isNil ifFalse: [entry worker kill]]
-    self.retryAttempts do: [:entry |
-      entry timerRef isNil ifFalse: [entry timerRef cancel]
-    ]
+    self.retryAttempts do: [:entry | entry timerRef isNil ifFalse: [entry timerRef cancel]]
 
   // --- Config reload ---
 
@@ -71,14 +68,11 @@ typed Actor subclass: Orchestrator
     // Step 2: Fetch candidate issues
     activeStates := self.deps config trackerActiveStates
     fetchResult := self.deps linearClient fetchCandidateIssues: activeStates
-    fetchResult isError
-      ifTrue: [
-        Logger error: "candidate fetch failed" metadata: #{
-          "error" => fetchResult error displayString
-        }
-        self scheduleTick: self.deps config pollIntervalMs
-        ^nil
-      ]
+    fetchResult isError ifTrue: [
+      Logger error: "candidate fetch failed" metadata: #{"error" => fetchResult error displayString}
+      self scheduleTick: self.deps config pollIntervalMs
+      ^nil
+    ]
 
     // Step 4: Sort and dispatch
     candidates := fetchResult unwrap
@@ -107,13 +101,10 @@ typed Actor subclass: Orchestrator
   dispatchIssue: issue :: Issue attempt: attempt :: Integer -> Nil =>
     issueId := issue id
     identifier := issue identifier ifNil: [""]
-    issueId isNil
-      ifTrue: [
-        Logger error: "cannot dispatch issue with no id" metadata: #{
-          "issue_identifier" => identifier
-        }
-        ^nil
-      ]
+    issueId isNil ifTrue: [
+      Logger error: "cannot dispatch issue with no id" metadata: #{"issue_identifier" => identifier}
+      ^nil
+    ]
     Logger info: "dispatching" metadata: #{"issue" => identifier}
 
     runner := AgentRunner
@@ -137,10 +128,7 @@ typed Actor subclass: Orchestrator
     self.claimed := self.claimed add: issueId
     self.retryAttempts := self.retryAttempts removeKey: issueId
 
-    Logger info: "dispatched" metadata: #{
-      "issue_id" => issueId,
-      "issue_identifier" => identifier
-    }
+    Logger info: "dispatched" metadata: #{"issue_id" => issueId, "issue_identifier" => identifier}
 
   // --- Lookup helpers ---
 
@@ -148,15 +136,13 @@ typed Actor subclass: Orchestrator
   /// requires the absent-block to return the value type itself, so a plain
   /// nil-returning lookup goes through includesKey: instead.
   runningEntryFor: issueId :: String -> RunningEntry | Nil =>
-    (self.running includesKey: issueId) ifTrue: [
-      self.running at: issueId
-    ] ifFalse: [nil]
+    (self.running includesKey: issueId) ifTrue: [self.running at: issueId] ifFalse: [nil]
 
   /// Looks up a pending retry attempt, or nil if absent — see runningEntryFor:.
   retryEntryFor: issueId :: String -> RetryAttempt | Nil =>
-    (self.retryAttempts includesKey: issueId) ifTrue: [
-      self.retryAttempts at: issueId
-    ] ifFalse: [nil]
+    (self.retryAttempts includesKey: issueId)
+      ifTrue: [self.retryAttempts at: issueId]
+      ifFalse: [nil]
 
   // --- Codex event handling ---
 
@@ -171,9 +157,7 @@ typed Actor subclass: Orchestrator
     session := entry session
     session := (session withLastEvent: method) withLastTimestamp: timestamp
     // Increment turn count on turn completion
-    method == "turn/completed" ifTrue: [
-      session := session withTurnCount: session turnCount + 1
-    ]
+    method == "turn/completed" ifTrue: [session := session withTurnCount: session turnCount + 1]
     entry := entry withSession: session
 
     // Update token usage
@@ -192,10 +176,7 @@ typed Actor subclass: Orchestrator
     output := usage at: "output" ifAbsent: [0]
     total := usage at: "total" ifAbsent: [0]
     oldTokens := entry tokens
-    newTokens := oldTokens
-      applyAbsolute: input
-      output: output
-      total: total
+    newTokens := oldTokens applyAbsolute: input output: output total: total
 
     self.codexTotals := self.codexTotals accumulateDelta: newTokens from: oldTokens
 
@@ -239,25 +220,26 @@ typed Actor subclass: Orchestrator
       error: plan error
 
   // --- Retry queue ---
-  scheduleRetry: issueId :: String identifier: identifier :: String attempt: attempt :: Integer delayMs: delayMs :: Integer error: error :: String | Nil -> Nil =>
+  scheduleRetry: issueId :: String
+      identifier: identifier :: String
+      attempt: attempt :: Integer
+      delayMs: delayMs :: Integer
+      error: error :: String | Nil -> Nil =>
     // Cancel existing retry timer
     existing := self retryEntryFor: issueId
-    existing isNil ifFalse: [
-      existing timerRef isNil ifFalse: [existing timerRef cancel]
-    ]
+    existing isNil ifFalse: [existing timerRef isNil ifFalse: [existing timerRef cancel]]
 
     dueAt := (DateTime now asTimestamp * 1000) + delayMs
     timerRef := Timer after: delayMs do: [self onRetryTimer: issueId!]
 
-    entry := RetryAttempt
-      new: #{
-        #issueId => issueId,
-        #identifier => identifier,
-        #attempt => attempt,
-        #dueAtMs => dueAt,
-        #timerRef => timerRef,
-        #error => error
-      }
+    entry := RetryAttempt new: #{
+      #issueId => issueId,
+      #identifier => identifier,
+      #attempt => attempt,
+      #dueAtMs => dueAt,
+      #timerRef => timerRef,
+      #error => error
+    }
     self.retryAttempts := self.retryAttempts at: issueId put: entry
 
     Logger
@@ -276,49 +258,46 @@ typed Actor subclass: Orchestrator
 
     // Fetch active candidates
     fetchResult := self.deps linearClient fetchCandidateIssues: self.deps config trackerActiveStates
-    fetchResult isError
-      ifTrue: [
-        // Re-schedule retry
-        plan := RetryPlanner
-          planForRescheduleAfter: retryEntry
-          maxBackoffMs: self.deps config maxRetryBackoffMs
-          error: "retry poll failed"
-        self
-          scheduleRetry: issueId
-          identifier: retryEntry identifier
-          attempt: plan attempt
-          delayMs: plan delayMs
-          error: plan error
-        ^nil
-      ]
+    fetchResult isError ifTrue: [
+      // Re-schedule retry
+      plan := RetryPlanner
+        planForRescheduleAfter: retryEntry
+        maxBackoffMs: self.deps config maxRetryBackoffMs
+        error: "retry poll failed"
+      self
+        scheduleRetry: issueId
+        identifier: retryEntry identifier
+        attempt: plan attempt
+        delayMs: plan delayMs
+        error: plan error
+      ^nil
+    ]
 
     candidates := fetchResult unwrap
     issue := candidates detect: [:i | i id == issueId] ifNone: [nil]
-    issue isNil
-      ifTrue: [
-        // Issue no longer eligible — release claim
-        self.claimed := self.claimed reject: [:id | id == issueId]
-        Logger info: "claim released" metadata: #{"issue_id" => issueId}
-        ^nil
-      ]
+    issue isNil ifTrue: [
+      // Issue no longer eligible — release claim
+      self.claimed := self.claimed reject: [:id | id == issueId]
+      Logger info: "claim released" metadata: #{"issue_id" => issueId}
+      ^nil
+    ]
 
     // Check slots
     availableSlots := self.deps config maxConcurrentAgents - self.running size
-    availableSlots <= 0
-      ifTrue: [
-        identifier := issue identifier ifNil: [""]
-        plan := RetryPlanner
-          planForRescheduleAfter: retryEntry
-          maxBackoffMs: self.deps config maxRetryBackoffMs
-          error: "no available orchestrator slots"
-        self
-          scheduleRetry: issueId
-          identifier: identifier
-          attempt: plan attempt
-          delayMs: plan delayMs
-          error: plan error
-        ^nil
-      ]
+    availableSlots <= 0 ifTrue: [
+      identifier := issue identifier ifNil: [""]
+      plan := RetryPlanner
+        planForRescheduleAfter: retryEntry
+        maxBackoffMs: self.deps config maxRetryBackoffMs
+        error: "no available orchestrator slots"
+      self
+        scheduleRetry: issueId
+        identifier: identifier
+        attempt: plan attempt
+        delayMs: plan delayMs
+        error: plan error
+      ^nil
+    ]
 
     // Dispatch
     self dispatchIssue: issue attempt: retryEntry attempt
@@ -341,26 +320,23 @@ typed Actor subclass: Orchestrator
       stallTimeoutMs: stallTimeoutMs
       nowMs: nowMs
 
-    stalledIds
-      do: [:issueId |
-        entry := self.running at: issueId
-        Logger warn: "stall detected" metadata: #{
-          "issue_id" => issueId,
-          "issue_identifier" => entry identifier
-        }
-        self terminateWorker: issueId cleanup: false
-      ]
+    stalledIds do: [:issueId |
+      entry := self.running at: issueId
+      Logger
+        warn: "stall detected"
+        metadata: #{"issue_id" => issueId, "issue_identifier" => entry identifier}
+      self terminateWorker: issueId cleanup: false
+    ]
 
   reconcileStates -> Nil =>
     runningIds := self.running keys
     runningIds isEmpty ifTrue: [^nil]
 
     refreshResult := self.deps linearClient fetchIssueStatesByIds: runningIds
-    refreshResult isError
-      ifTrue: [
-        Logger debug: "state refresh failed, keeping workers"
-        ^nil
-      ]
+    refreshResult isError ifTrue: [
+      Logger debug: "state refresh failed, keeping workers"
+      ^nil
+    ]
 
     refreshed := refreshResult unwrap
     classification := Reconciler
@@ -368,33 +344,26 @@ typed Actor subclass: Orchestrator
       terminalStates: self.deps config trackerTerminalStates
       activeStates: self.deps config trackerActiveStates
 
-    classification terminal
-      do: [:issueId |
-        entry := self runningEntryFor: issueId
-        entry isNil
-          ifFalse: [
-            self terminateWorker: issueId cleanup: true
-            self.deps workspaceManager removeWorkspace: entry identifier
-          ]
+    classification terminal do: [:issueId |
+      entry := self runningEntryFor: issueId
+      entry isNil ifFalse: [
+        self terminateWorker: issueId cleanup: true
+        self.deps workspaceManager removeWorkspace: entry identifier
       ]
-
-    classification active
-      do: [:ref |
-        refId := ref id
-        refId isNil
-          ifFalse: [
-            entry := self runningEntryFor: refId
-            entry isNil
-              ifFalse: [
-                updatedIssue := entry issue withState: ref state
-                self.running := self.running at: refId put: (entry withIssue: updatedIssue)
-              ]
-          ]
-      ]
-
-    classification dropped do: [:issueId |
-      self terminateWorker: issueId cleanup: false
     ]
+
+    classification active do: [:ref |
+      refId := ref id
+      refId isNil ifFalse: [
+        entry := self runningEntryFor: refId
+        entry isNil ifFalse: [
+          updatedIssue := entry issue withState: ref state
+          self.running := self.running at: refId put: (entry withIssue: updatedIssue)
+        ]
+      ]
+    ]
+
+    classification dropped do: [:issueId | self terminateWorker: issueId cleanup: false]
 
   terminateWorker: issueId :: String cleanup: cleanup :: Boolean -> Nil =>
     entry := self runningEntryFor: issueId
@@ -421,22 +390,16 @@ typed Actor subclass: Orchestrator
   startupTerminalCleanup -> Nil =>
     terminalStates := self.deps config trackerTerminalStates
     fetchResult := self.deps linearClient fetchIssuesByStates: terminalStates
-    fetchResult isError
-      ifTrue: [
-        Logger warn: "startup terminal cleanup fetch failed"
-        ^nil
-      ]
+    fetchResult isError ifTrue: [
+      Logger warn: "startup terminal cleanup fetch failed"
+      ^nil
+    ]
     issues := fetchResult unwrap
-    issues
-      do: [:issue |
-        identifier := issue identifier
-        identifier isNil ifFalse: [
-          self.deps workspaceManager removeWorkspace: identifier
-        ]
-      ]
-    Logger info: "startup cleanup done" metadata: #{
-      "removed" => issues size displayString
-    }
+    issues do: [:issue |
+      identifier := issue identifier
+      identifier isNil ifFalse: [self.deps workspaceManager removeWorkspace: identifier]
+    ]
+    Logger info: "startup cleanup done" metadata: #{"removed" => issues size displayString}
 
   // --- Runtime snapshot ---
 
