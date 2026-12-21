@@ -3,14 +3,13 @@
 TestCase subclass: RetrySnapshotEntryTest
 
   testJsonWireFormat =>
-    entry := RetrySnapshotEntry
-      new: #{
-        #issueId => "id-1",
-        #issueIdentifier => "BT-1",
-        #attempt => 2,
-        #dueAtMs => 5000,
-        #error => "boom"
-      }
+    entry := RetrySnapshotEntry new: #{
+      #issueId => "id-1",
+      #issueIdentifier => "BT-1",
+      #attempt => 2,
+      #dueAtMs => 5000,
+      #error => "boom"
+    }
     json := entry asJson
     self assert: json size equals: 5
     self assert: (json at: "issue_id") equals: "id-1"

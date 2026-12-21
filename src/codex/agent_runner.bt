@@ -20,24 +20,31 @@ typed Actor subclass: AgentRunner
   state: turnNumber :: Integer
 
   /// Spawns a new AgentRunner and starts the run lifecycle asynchronously.
-  class run: issue :: Issue attempt: attempt :: Integer config: config :: ResolvedConfig workspaceManager: wm :: WorkspaceManager linearClient: lc :: LinearClient promptTemplate: pt :: String onEvent: callback :: Block -> AgentRunner =>
-    runner := self
-      spawnWith: #{
-        #issue => issue,
-        #attempt => attempt,
-        #config => config,
-        #workspaceManager => wm,
-        #linearClient => lc,
-        #promptTemplate => pt,
-        #onEvent => callback,
-        #turnNumber => 0
-      }
+  class run: issue :: Issue
+      attempt: attempt :: Integer
+      config: config :: ResolvedConfig
+      workspaceManager: wm :: WorkspaceManager
+      linearClient: lc :: LinearClient
+      promptTemplate: pt :: String
+      onEvent: callback :: Block -> AgentRunner =>
+    runner := self spawnWith: #{
+      #issue => issue,
+      #attempt => attempt,
+      #config => config,
+      #workspaceManager => wm,
+      #linearClient => lc,
+      #promptTemplate => pt,
+      #onEvent => callback,
+      #turnNumber => 0
+    }
     runner begin!
     runner
 
   /// Builds the configured backend without launching a session (pure
   /// constructor selection; the backend's process starts on startSession).
-  class backendFor: config :: ResolvedConfig workspacePath: wsPath :: String onEvent: callback :: Block(Dictionary, Object) | Nil -> CodexClient | ClaudeBackend =>
+  class backendFor: config :: ResolvedConfig
+      workspacePath: wsPath :: String
+      onEvent: callback :: Block(Dictionary, Object) | Nil -> CodexClient | ClaudeBackend =>
     (config agentBackend) =:= "claude"
       ifTrue: [
         ^ClaudeBackend
@@ -54,10 +61,7 @@ typed Actor subclass: AgentRunner
       ifFalse: [
         ^CodexClient
           start: wsPath
-          config: #{
-            "command" => config codexCommand,
-            "readTimeoutMs" => config codexReadTimeoutMs
-          }
+          config: #{"command" => config codexCommand, "readTimeoutMs" => config codexReadTimeoutMs}
           onEvent: callback
       ]
 
@@ -71,9 +75,9 @@ typed Actor subclass: AgentRunner
   /// ~3.5s measured) can exceed the default 5s gen_server call
   /// timeout; without the proxy the call raises and skips cleanup.
   startBackendSession -> Result(Dictionary, AgentError | Error) =>
-    timeoutMs := (self.config agentBackend) =:= "claude" ifTrue: [
-      self.config claudeReadTimeoutMs + 5000
-    ] ifFalse: [self.config codexReadTimeoutMs + 5000]
+    timeoutMs := (self.config agentBackend) =:= "claude"
+      ifTrue: [self.config claudeReadTimeoutMs + 5000]
+      ifFalse: [self.config codexReadTimeoutMs + 5000]
     proxy := self.backend withTimeout: timeoutMs
     result := [proxy startSession] on: Error do: [:e | Result error: e]
     proxy stop
@@ -84,14 +88,14 @@ typed Actor subclass: AgentRunner
     Logger info: "agent run starting" metadata: #{"issue" => identifier}
     result := self doRun
     result match: [
-      Result error: e -> Logger error: "agent run failed" metadata: #{
-        "issue_identifier" => identifier,
-        "error" => e displayString
-      };
-      Result ok: _ -> Logger info: "agent run completed" metadata: #{
-        "issue_identifier" => identifier,
-        "result" => result displayString
-      }
+      Result error: e ->
+        Logger
+          error: "agent run failed"
+          metadata: #{"issue_identifier" => identifier, "error" => e displayString};
+      Result ok: _ ->
+        Logger
+          info: "agent run completed"
+          metadata: #{"issue_identifier" => identifier, "result" => result displayString}
     ]
     self
 
@@ -112,10 +116,7 @@ typed Actor subclass: AgentRunner
     hookResult isError ifTrue: [^hookResult]
 
     // Step 3: Start backend session (Codex or Claude per config)
-    self.backend := AgentRunner
-      backendFor: self.config
-      workspacePath: wsPath
-      onEvent: self.onEvent
+    self.backend := AgentRunner backendFor: self.config workspacePath: wsPath onEvent: self.onEvent
     // Everything after the backend exists runs under ensure:, so a raise
     // anywhere (session start, turn loop) still stops the backend and runs
     // after_run. The exception itself still propagates to the caller.
@@ -136,41 +137,32 @@ typed Actor subclass: AgentRunner
   /// Stops the backend, then runs after_run. The hook runs even if the
   /// backend stop raises.
   cleanup: wsPath :: String -> Nil =>
-    [
-      self.backend stopProcess
-    ] ensure: [self.workspaceManager runAfterRun: wsPath]
+    [self.backend stopProcess] ensure: [self.workspaceManager runAfterRun: wsPath]
     nil
 
   // --- Prompt helpers ---
 
   /// Builds the prompt text for the current turn.
   buildPrompt -> Result(String, TemplateError) =>
-    self.turnNumber == 1 ifTrue: [
-      self buildFirstTurnPrompt
-    ] ifFalse: [Result ok: self buildContinuationPrompt]
+    self.turnNumber == 1
+      ifTrue: [self buildFirstTurnPrompt]
+      ifFalse: [Result ok: self buildContinuationPrompt]
 
   /// Renders the prompt template for the first turn.
   buildFirstTurnPrompt -> Result(String, TemplateError) =>
-    pr := PromptRenderer
-      render: self.promptTemplate
-      issue: self.issue
-      attempt: self.attempt
+    pr := PromptRenderer render: self.promptTemplate issue: self.issue attempt: self.attempt
     pr
 
   /// Returns a continuation prompt for subsequent turns.
   buildContinuationPrompt -> String =>
-    "Continue working on this issue. This is turn "
-      ++ self.turnNumber displayString
-      ++ "."
+    "Continue working on this issue. This is turn " ++ self.turnNumber displayString ++ "."
 
   // --- Turn continuation check ---
 
   /// Returns a Result if the loop should stop, or nil to continue.
   shouldContinue: maxTurns :: Integer -> Result(Dictionary, LinearError) | Nil =>
     // Check if max turns reached
-    self.turnNumber >= maxTurns ifTrue: [
-      ^Result ok: #{"status" => "max_turns_reached"}
-    ]
+    self.turnNumber >= maxTurns ifTrue: [^Result ok: #{"status" => "max_turns_reached"}]
 
     // Re-check issue state via tracker
     refreshResult := self.linearClient fetchIssueStatesByIds: #(self.issue id)
@@ -180,15 +172,8 @@ typed Actor subclass: AgentRunner
     refreshed isEmpty ifTrue: [^Result ok: #{"status" => "issue_not_found"}]
     currentState := (refreshed at: 1) state
     activeStates := self.config trackerActiveStates
-    isActive := activeStates anySatisfy: [:s |
-      s lowercase == currentState lowercase
-    ]
-    isActive ifFalse: [
-      ^Result ok: #{
-        "status" => "issue_no_longer_active",
-        "state" => currentState
-      }
-    ]
+    isActive := activeStates anySatisfy: [:s | s lowercase == currentState lowercase]
+    isActive ifFalse: [^Result ok: #{"status" => "issue_no_longer_active", "state" => currentState}]
 
     nil
 
@@ -202,11 +187,10 @@ typed Actor subclass: AgentRunner
 
   streamLoop: deadline :: Integer -> Result(Dictionary, AgentError) =>
     remaining := deadline - (DateTime now asTimestamp * 1000)
-    remaining <= 0
-      ifTrue: [
-        Logger warn: "backend turn timed out"
-        ^Result error: self.backend turnTimeout
-      ]
+    remaining <= 0 ifTrue: [
+      Logger warn: "backend turn timed out"
+      ^Result error: self.backend turnTimeout
+    ]
     stepResult := self.backend streamStep
     // nil means no terminal event yet — keep going
     stepResult isNil ifTrue: [^self streamLoop: deadline]
@@ -216,7 +200,8 @@ typed Actor subclass: AgentRunner
   // --- Turn loop ---
 
   /// Executes the prompt-send-stream cycle for the current turn, then recurses.
-  runTurnLoop: wsPath :: String maxTurns: maxTurns :: Integer -> Result(Dictionary, AgentError | LinearError) =>
+  runTurnLoop: wsPath :: String
+      maxTurns: maxTurns :: Integer -> Result(Dictionary, AgentError | LinearError) =>
     // Build prompt for this turn
     promptResult := self buildPrompt
     promptResult isError ifTrue: [^promptResult]
@@ -227,16 +212,13 @@ typed Actor subclass: AgentRunner
     issueTitle := self.issue title ifNil: [""]
     title := issueIdentifier ++ ": " ++ issueTitle
 
-    turnResult := self.backend
-      startTurn: self.threadId
-      prompt: promptText
-      title: title
+    turnResult := self.backend startTurn: self.threadId prompt: promptText title: title
     turnResult isError ifTrue: [^turnResult]
 
     // Stream events until turn completes (step-by-step to avoid gen_server timeout)
-    turnTimeoutMs := (self.config agentBackend) =:= "claude" ifTrue: [
-      self.config claudeTurnTimeoutMs
-    ] ifFalse: [self.config codexTurnTimeoutMs]
+    turnTimeoutMs := (self.config agentBackend) =:= "claude"
+      ifTrue: [self.config claudeTurnTimeoutMs]
+      ifFalse: [self.config codexTurnTimeoutMs]
     streamResult := self streamUntilDone: turnTimeoutMs
     streamResult isError ifTrue: [^streamResult]
 

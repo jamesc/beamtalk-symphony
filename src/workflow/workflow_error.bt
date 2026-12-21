@@ -16,6 +16,6 @@ typed AgentError subclass: WorkflowError
 
   displayString -> String =>
     base := "WorkflowError(" ++ self.kind ++ ")"
-    self.detail ifNil: [
-      self.path ifNil: [base] ifNotNil: [:p | base ++ ": " ++ p]
-    ] ifNotNil: [:d | base ++ ": " ++ d displayString]
+    self.detail
+      ifNil: [self.path ifNil: [base] ifNotNil: [:p | base ++ ": " ++ p]]
+      ifNotNil: [:d | base ++ ": " ++ d displayString]

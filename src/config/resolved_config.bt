@@ -11,7 +11,9 @@ typed Value subclass: ResolvedConfig
   field: trackerApiKey :: String = ""
   field: trackerProjectSlug :: String = ""
   field: trackerActiveStates :: List(String) = #("Todo", "In Progress")
-  field: trackerTerminalStates :: List(String) = #("Closed", "Cancelled", "Canceled", "Duplicate", "Done")
+  field: trackerTerminalStates :: List(String) = #(
+    "Closed", "Cancelled", "Canceled", "Duplicate", "Done"
+  )
   // --- Polling ---
   field: pollIntervalMs :: Integer = 30000
   // --- Workspace ---

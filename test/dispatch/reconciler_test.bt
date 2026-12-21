@@ -5,34 +5,19 @@ TestCase subclass: ReconcilerTest
 
   // --- stalledIssueIds:stallTimeoutMs:nowMs: ---
   testStalledIssueIdsUsesLastTimestampWhenPresent =>
-    freshEntry := (RunningEntry new: #{
-      #issue => (Issue new: #{#id => "1"})
-    }) withSession: (SessionInfo new: #{
-      #turnCount => 0,
-      #lastTimestamp => 3500
-    })
-    stalledEntry := (RunningEntry new: #{
-      #issue => (Issue new: #{#id => "2"})
-    }) withSession: (SessionInfo new: #{#turnCount => 0, #lastTimestamp => 500})
+    freshEntry := (RunningEntry new: #{#issue => (Issue new: #{#id => "1"})})
+      withSession: (SessionInfo new: #{#turnCount => 0, #lastTimestamp => 3500})
+    stalledEntry := (RunningEntry new: #{#issue => (Issue new: #{#id => "2"})})
+      withSession: (SessionInfo new: #{#turnCount => 0, #lastTimestamp => 500})
     running := #{"fresh" => freshEntry, "stalled" => stalledEntry}
-    result := Reconciler
-      stalledIssueIds: running
-      stallTimeoutMs: 3000
-      nowMs: 4000
+    result := Reconciler stalledIssueIds: running stallTimeoutMs: 3000 nowMs: 4000
     self assert: result equals: #("stalled")
 
   testStalledIssueIdsEmptyWhenNoneExceedTimeout =>
-    entry := (RunningEntry new: #{
-      #issue => (Issue new: #{#id => "1"})
-    }) withSession: (SessionInfo new: #{
-      #turnCount => 0,
-      #lastTimestamp => 3900
-    })
+    entry := (RunningEntry new: #{#issue => (Issue new: #{#id => "1"})})
+      withSession: (SessionInfo new: #{#turnCount => 0, #lastTimestamp => 3900})
     running := #{"ok" => entry}
-    result := Reconciler
-      stalledIssueIds: running
-      stallTimeoutMs: 3000
-      nowMs: 4000
+    result := Reconciler stalledIssueIds: running stallTimeoutMs: 3000 nowMs: 4000
     self assert: result isEmpty
 
   testStalledIssueIdsFallsBackToElapsedMsWhenNoLastTimestamp =>
@@ -46,10 +31,7 @@ TestCase subclass: ReconcilerTest
       identifier: "X-2"
       startedAt: nowSeconds
     running := #{"long" => longRunning, "new" => justStarted}
-    result := Reconciler
-      stalledIssueIds: running
-      stallTimeoutMs: 1000
-      nowMs: nowSeconds * 1000
+    result := Reconciler stalledIssueIds: running stallTimeoutMs: 1000 nowMs: nowSeconds * 1000
     self assert: result equals: #("long")
 
   // --- classify:terminalStates:activeStates: ---
@@ -64,11 +46,7 @@ TestCase subclass: ReconcilerTest
     self assert: result dropped isEmpty
 
   testClassifyActiveState =>
-    ref := IssueRef new: #{
-      #id => "1",
-      #identifier => "X-1",
-      #state => "In Progress"
-    }
+    ref := IssueRef new: #{#id => "1", #identifier => "X-1", #state => "In Progress"}
     result := Reconciler
       classify: #(ref)
       terminalStates: #("Done")
@@ -79,11 +57,7 @@ TestCase subclass: ReconcilerTest
     self assert: result dropped isEmpty
 
   testClassifyDroppedState =>
-    ref := IssueRef new: #{
-      #id => "1",
-      #identifier => "X-1",
-      #state => "Backlog"
-    }
+    ref := IssueRef new: #{#id => "1", #identifier => "X-1", #state => "Backlog"}
     result := Reconciler
       classify: #(ref)
       terminalStates: #("Done")
@@ -94,10 +68,7 @@ TestCase subclass: ReconcilerTest
 
   testClassifyStateMatchIsCaseInsensitive =>
     ref := IssueRef new: #{#id => "1", #identifier => "X-1", #state => "done"}
-    result := Reconciler
-      classify: #(ref)
-      terminalStates: #("Done")
-      activeStates: #("Todo")
+    result := Reconciler classify: #(ref) terminalStates: #("Done") activeStates: #("Todo")
     self assert: result terminal equals: #("1")
 
   testClassifySkipsEntriesWithNilIdOrState =>

@@ -15,30 +15,25 @@ typed Value subclass: Snapshot
 
   /// Builds a Snapshot from the orchestrator's raw running/retryAttempts
   /// state (Dictionary of issueId -> RunningEntry/RetryAttempt).
-  class from: running :: Dictionary retrying: retrying :: Dictionary codexTotals: codexTotals :: TokenUsage rateLimits: rateLimits :: Dictionary | Nil -> Snapshot =>
-    runningList := running values collect: [:entry |
-      RunningSnapshotEntry fromRunningEntry: entry
-    ]
-    retryList := retrying values collect: [:entry |
-      RetrySnapshotEntry fromRetryAttempt: entry
-    ]
-    self
-      new: #{
-        #runningCount => running size,
-        #retryingCount => retrying size,
-        #running => runningList,
-        #retrying => retryList,
-        #codexTotals => codexTotals,
-        #rateLimits => rateLimits
-      }
+  class from: running :: Dictionary
+      retrying: retrying :: Dictionary
+      codexTotals: codexTotals :: TokenUsage
+      rateLimits: rateLimits :: Dictionary | Nil -> Snapshot =>
+    runningList := running values collect: [:entry | RunningSnapshotEntry fromRunningEntry: entry]
+    retryList := retrying values collect: [:entry | RetrySnapshotEntry fromRetryAttempt: entry]
+    self new: #{
+      #runningCount => running size,
+      #retryingCount => retrying size,
+      #running => runningList,
+      #retrying => retryList,
+      #codexTotals => codexTotals,
+      #rateLimits => rateLimits
+    }
 
   /// Wire-format JSON representation (JsonRepresentable, ADR 0068).
   asJson -> Dictionary =>
     #{
-      "counts" => #{
-        "running" => self.runningCount,
-        "retrying" => self.retryingCount
-      },
+      "counts" => #{"running" => self.runningCount, "retrying" => self.retryingCount},
       "running" => self.running,
       "retrying" => self.retrying,
       "codex_totals" => self.codexTotals,

@@ -10,30 +10,30 @@ TestCase subclass: OrchestratorTest
 
   testStartCreatesActor =>
     Erlang os putenv: "ORCH_TEST_KEY" value: "test_key"
-    config := (Config
-      resolve: #{
-        "tracker" => #{
-          "kind" => "linear",
-          "api_key" => "$ORCH_TEST_KEY",
-          "project_slug" => "test",
-          "endpoint" => self closedEndpoint
-        }
-      }) unwrap
+    config := (Config resolve: #{
+      "tracker" => #{
+        "kind" => "linear",
+        "api_key" => "$ORCH_TEST_KEY",
+        "project_slug" => "test",
+        "endpoint" => self closedEndpoint
+      }
+    }
+    ) unwrap
     orch := Orchestrator create: config promptTemplate: "test"
     self assert: orch isAlive
     self assert: orch stop equals: #ok
 
   testGetSnapshotEmpty =>
     Erlang os putenv: "ORCH_TEST_KEY2" value: "test_key"
-    config := (Config
-      resolve: #{
-        "tracker" => #{
-          "kind" => "linear",
-          "api_key" => "$ORCH_TEST_KEY2",
-          "project_slug" => "test",
-          "endpoint" => self closedEndpoint
-        }
-      }) unwrap
+    config := (Config resolve: #{
+      "tracker" => #{
+        "kind" => "linear",
+        "api_key" => "$ORCH_TEST_KEY2",
+        "project_slug" => "test",
+        "endpoint" => self closedEndpoint
+      }
+    }
+    ) unwrap
     orch := Orchestrator create: config promptTemplate: "test"
     snapshot := orch getSnapshot
     self assert: snapshot runningCount equals: 0
@@ -46,28 +46,28 @@ TestCase subclass: OrchestratorTest
 
   testReloadConfig =>
     Erlang os putenv: "ORCH_TEST_KEY3" value: "test_key"
-    config := (Config
-      resolve: #{
-        "tracker" => #{
-          "kind" => "linear",
-          "api_key" => "$ORCH_TEST_KEY3",
-          "project_slug" => "test",
-          "endpoint" => self closedEndpoint
-        },
-        "polling" => #{"interval_ms" => 30000}
-      }) unwrap
+    config := (Config resolve: #{
+      "tracker" => #{
+        "kind" => "linear",
+        "api_key" => "$ORCH_TEST_KEY3",
+        "project_slug" => "test",
+        "endpoint" => self closedEndpoint
+      },
+      "polling" => #{"interval_ms" => 30000}
+    }
+    ) unwrap
     orch := Orchestrator create: config promptTemplate: "old prompt"
 
-    newConfig := (Config
-      resolve: #{
-        "tracker" => #{
-          "kind" => "linear",
-          "api_key" => "$ORCH_TEST_KEY3",
-          "project_slug" => "test",
-          "endpoint" => self closedEndpoint
-        },
-        "polling" => #{"interval_ms" => 5000}
-      }) unwrap
+    newConfig := (Config resolve: #{
+      "tracker" => #{
+        "kind" => "linear",
+        "api_key" => "$ORCH_TEST_KEY3",
+        "project_slug" => "test",
+        "endpoint" => self closedEndpoint
+      },
+      "polling" => #{"interval_ms" => 5000}
+    }
+    ) unwrap
     orch reloadConfig: newConfig prompt: "new prompt"
     // No crash — config reload accepted
     self assert: orch isAlive
@@ -86,15 +86,15 @@ TestCase subclass: OrchestratorTest
   // --- Dispatch guards ---
   testDispatchIssueWithNilIdSkipsDispatch =>
     Erlang os putenv: "ORCH_TEST_KEY5" value: "test_key"
-    config := (Config
-      resolve: #{
-        "tracker" => #{
-          "kind" => "linear",
-          "api_key" => "$ORCH_TEST_KEY5",
-          "project_slug" => "test",
-          "endpoint" => self closedEndpoint
-        }
-      }) unwrap
+    config := (Config resolve: #{
+      "tracker" => #{
+        "kind" => "linear",
+        "api_key" => "$ORCH_TEST_KEY5",
+        "project_slug" => "test",
+        "endpoint" => self closedEndpoint
+      }
+    }
+    ) unwrap
     orch := Orchestrator create: config promptTemplate: "test"
     issue := Issue new: #{#id => nil, #identifier => "TEST-999"}
     orch dispatchIssue: issue attempt: 0
@@ -106,15 +106,15 @@ TestCase subclass: OrchestratorTest
   // --- Snapshot structure ---
   testSnapshotStructure =>
     Erlang os putenv: "ORCH_TEST_KEY4" value: "test_key"
-    config := (Config
-      resolve: #{
-        "tracker" => #{
-          "kind" => "linear",
-          "api_key" => "$ORCH_TEST_KEY4",
-          "project_slug" => "test",
-          "endpoint" => self closedEndpoint
-        }
-      }) unwrap
+    config := (Config resolve: #{
+      "tracker" => #{
+        "kind" => "linear",
+        "api_key" => "$ORCH_TEST_KEY4",
+        "project_slug" => "test",
+        "endpoint" => self closedEndpoint
+      }
+    }
+    ) unwrap
     orch := Orchestrator create: config promptTemplate: "test"
     snapshot := orch getSnapshot asJson
     // Verify all expected keys exist

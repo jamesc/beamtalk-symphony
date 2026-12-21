@@ -11,14 +11,15 @@ typed Value subclass: Reconciler
   /// Returns the issue IDs in `running` whose last event (or, absent that,
   /// elapsed time since start) exceeds `stallTimeoutMs`. `nowMs` is passed
   /// in explicitly so this is a pure function of its arguments.
-  class stalledIssueIds: running :: Dictionary(String, RunningEntry) stallTimeoutMs: stallTimeoutMs :: Integer nowMs: nowMs :: Integer -> List(String) =>
-    running keys
-      select: [:issueId |
-        entry := running at: issueId
-        lastTs := entry session lastTimestamp
-        elapsed := lastTs ifNil: [entry elapsedMs] ifNotNil: [:ts | nowMs - ts]
-        elapsed > stallTimeoutMs
-      ]
+  class stalledIssueIds: running :: Dictionary(String, RunningEntry)
+      stallTimeoutMs: stallTimeoutMs :: Integer
+      nowMs: nowMs :: Integer -> List(String) =>
+    running keys select: [:issueId |
+      entry := running at: issueId
+      lastTs := entry session lastTimestamp
+      elapsed := lastTs ifNil: [entry elapsedMs] ifNotNil: [:ts | nowMs - ts]
+      elapsed > stallTimeoutMs
+    ]
 
   /// Classifies refreshed issue states into three buckets:
   /// - terminal — issue IDs whose state is now terminal (worker should
@@ -29,30 +30,24 @@ typed Value subclass: Reconciler
   ///   stop without cleanup)
   /// Entries with a nil id or state are skipped, matching the source data's
   /// own guarantees rather than raising.
-  class classify: refreshed :: List(IssueRef) terminalStates: terminalStates :: List(String) activeStates: activeStates :: List(String) -> Classification =>
+  class classify: refreshed :: List(IssueRef)
+      terminalStates: terminalStates :: List(String)
+      activeStates: activeStates :: List(String) -> Classification =>
     terminal := #()
     active := #()
     dropped := #()
-    refreshed
-      do: [:ref |
-        issueId := ref id
-        state := ref state
-        (issueId isNil or: [state isNil])
+    refreshed do: [:ref |
+      issueId := ref id
+      state := ref state
+      (issueId isNil or: [state isNil]) ifFalse: [
+        stateLower := state lowercase
+        (terminalStates anySatisfy: [:s | s lowercase == stateLower])
+          ifTrue: [terminal := terminal add: issueId]
           ifFalse: [
-            stateLower := state lowercase
-            (terminalStates anySatisfy: [:s | s lowercase == stateLower])
-              ifTrue: [terminal := terminal add: issueId]
-              ifFalse: [
-                (activeStates anySatisfy: [:s |
-                  s lowercase == stateLower
-                ]) ifTrue: [
-                  active := active add: ref
-                ] ifFalse: [dropped := dropped add: issueId]
-              ]
+            (activeStates anySatisfy: [:s | s lowercase == stateLower])
+              ifTrue: [active := active add: ref]
+              ifFalse: [dropped := dropped add: issueId]
           ]
       ]
-    Classification new: #{
-      #terminal => terminal,
-      #active => active,
-      #dropped => dropped
-    }
+    ]
+    Classification new: #{#terminal => terminal, #active => active, #dropped => dropped}

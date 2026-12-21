@@ -20,19 +20,18 @@ typed Value subclass: RunningSnapshotEntry
     issue := entry issue
     issueId := issue isNil ifTrue: [""] ifFalse: [issue id ifNil: [""]]
     state := issue isNil ifTrue: [""] ifFalse: [issue state ifNil: [""]]
-    self
-      new: #{
-        #issueId => issueId,
-        #issueIdentifier => entry identifier,
-        #state => state,
-        #sessionId => entry session sessionId,
-        #turnCount => entry session turnCount,
-        #lastEvent => entry session lastEvent,
-        #lastMessage => entry session lastMessage,
-        #startedAt => entry startedAt ifNil: [0],
-        #lastEventAt => entry session lastTimestamp,
-        #tokens => entry tokens
-      }
+    self new: #{
+      #issueId => issueId,
+      #issueIdentifier => entry identifier,
+      #state => state,
+      #sessionId => entry session sessionId,
+      #turnCount => entry session turnCount,
+      #lastEvent => entry session lastEvent,
+      #lastMessage => entry session lastMessage,
+      #startedAt => entry startedAt ifNil: [0],
+      #lastEventAt => entry session lastTimestamp,
+      #tokens => entry tokens
+    }
 
   /// Wire-format JSON schema (JsonMappable, BT-2819). `tokens` is a mapped
   /// TokenUsage and is encoded recursively.
