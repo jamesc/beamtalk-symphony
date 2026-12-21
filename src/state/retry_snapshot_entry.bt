@@ -12,14 +12,13 @@ typed Value subclass: RetrySnapshotEntry
   field: error :: String | Nil = nil
 
   class fromRetryAttempt: r :: RetryAttempt -> RetrySnapshotEntry =>
-    self
-      new: #{
-        #issueId => r issueId,
-        #issueIdentifier => r identifier,
-        #attempt => r attempt,
-        #dueAtMs => r dueAtMs,
-        #error => r error
-      }
+    self new: #{
+      #issueId => r issueId,
+      #issueIdentifier => r identifier,
+      #attempt => r attempt,
+      #dueAtMs => r dueAtMs,
+      #error => r error
+    }
 
   /// Wire-format JSON schema (JsonMappable, BT-2819).
   class jsonMapping -> JsonMapping =>

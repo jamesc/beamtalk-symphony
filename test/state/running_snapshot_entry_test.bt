@@ -3,22 +3,18 @@
 TestCase subclass: RunningSnapshotEntryTest
 
   testJsonWireFormat =>
-    entry := RunningSnapshotEntry
-      new: #{
-        #issueId => "id-1",
-        #issueIdentifier => "BT-1",
-        #state => "In Progress",
-        #sessionId => "s1",
-        #lastEvent => "turn",
-        #lastMessage => "hi",
-        #turnCount => 3,
-        #startedAt => 1000,
-        #lastEventAt => 2000,
-        #tokens => (TokenUsage new
-          applyAbsolute: 1
-          output: 2
-          total: 3)
-      }
+    entry := RunningSnapshotEntry new: #{
+      #issueId => "id-1",
+      #issueIdentifier => "BT-1",
+      #state => "In Progress",
+      #sessionId => "s1",
+      #lastEvent => "turn",
+      #lastMessage => "hi",
+      #turnCount => 3,
+      #startedAt => 1000,
+      #lastEventAt => 2000,
+      #tokens => (TokenUsage new applyAbsolute: 1 output: 2 total: 3)
+    }
     json := entry asJson
     self assert: json size equals: 10
     self assert: (json at: "issue_id") equals: "id-1"
@@ -31,11 +27,9 @@ TestCase subclass: RunningSnapshotEntryTest
     self assert: (json at: "started_at") equals: 1000
     self assert: (json at: "last_event_at") equals: 2000
     parsed :: Dictionary := (Json parse: (Json generate: entry)) unwrap
-    self assert: (parsed at: "tokens") equals: #{
-      "input_tokens" => 1,
-      "output_tokens" => 2,
-      "total_tokens" => 3
-    }
+    self
+      assert: (parsed at: "tokens")
+      equals: #{"input_tokens" => 1, "output_tokens" => 2, "total_tokens" => 3}
 
   testJsonNilFields =>
     json := RunningSnapshotEntry new asJson

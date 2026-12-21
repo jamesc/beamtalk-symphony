@@ -43,8 +43,12 @@ TestCase subclass: SymphonySupervisorTest
     File writeAll: self.tmpDir ++ "/WORKFLOW.md" contents: workflow
     result := self superviseIn: self.tmpDir
     self assert: result isError
-    self assert: result error kind equals: #supervisor_start_failed
-    self assert: result error hint equals: "WORKFLOW.md config invalid: tracker.kind unsupported: jira"
+    self
+      assert: result error kind
+      equals: #supervisor_start_failed
+    self
+      assert: result error hint
+      equals: "WORKFLOW.md config invalid: tracker.kind unsupported: jira"
 
   superviseIn: dir :: String =>
     Erlang file set_cwd: dir

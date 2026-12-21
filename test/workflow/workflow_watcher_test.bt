@@ -20,23 +20,13 @@ TestCase subclass: WorkflowWatcherTest
     nl := String fromCodePoint: 10
     File
       writeAll: path
-      contents: "---"
-        ++ nl
-        ++ "tracker:"
-        ++ nl
-        ++ "  kind: linear"
-        ++ nl
-        ++ "---"
-        ++ nl
-        ++ "prompt"
+      contents: "---" ++ nl ++ "tracker:" ++ nl ++ "  kind: linear" ++ nl ++ "---" ++ nl ++ "prompt"
     watcher := WorkflowWatcher spawnWith: #{#path => path}
     self deny: (watcher getModTime: path) isNil
     self assert: watcher stop equals: #ok
 
   testGetModTimeForMissingFile =>
-    watcher := WorkflowWatcher spawnWith: #{
-      #path => self.tmpDir ++ "/missing.md"
-    }
+    watcher := WorkflowWatcher spawnWith: #{#path => self.tmpDir ++ "/missing.md"}
     // Missing file returns nil (File lastModified: returns error Result)
     watcher getModTime: self.tmpDir ++ "/missing.md"
     self assert: watcher stop equals: #ok
@@ -45,22 +35,20 @@ TestCase subclass: WorkflowWatcherTest
   // logged and recorded; the watcher keeps running (BT-3961, ADR 0134).
   testRaisingReloadCallbackIsRecorded =>
     path := self writeValidWorkflow
-    watcher := WorkflowWatcher
-      spawnWith: #{
-        #path => path,
-        #onReload => [:_config :_prompt | Error signal: "orchestrator gone"]
-      }
+    watcher := WorkflowWatcher spawnWith: #{
+      #path => path,
+      #onReload => [:_config :_prompt | Error signal: "orchestrator gone"]
+    }
     watcher doReload
     self assert: watcher isAlive
     self assert: watcher lastReloadError equals: "orchestrator gone"
     self assert: watcher stop equals: #ok
 
   testSuccessfulReloadClearsError =>
-    watcher := WorkflowWatcher
-      spawnWith: #{
-        #path => self.tmpDir ++ "/WORKFLOW.md",
-        #onReload => [:_config :_prompt | nil]
-      }
+    watcher := WorkflowWatcher spawnWith: #{
+      #path => self.tmpDir ++ "/WORKFLOW.md",
+      #onReload => [:_config :_prompt | nil]
+    }
     // No file yet: the load fails and is recorded
     watcher doReload
     self deny: watcher lastReloadError isNil
@@ -73,5 +61,11 @@ TestCase subclass: WorkflowWatcherTest
     Erlang os putenv: "WATCHER_TEST_KEY" value: "test_key"
     path := self.tmpDir ++ "/WORKFLOW.md"
     nl := String fromCodePoint: 10
-    File writeAll: path contents: (#("---", "tracker:", "  kind: linear", "  api_key: $WATCHER_TEST_KEY", "  project_slug: test", "---", "prompt") join: nl)
+    File
+      writeAll: path
+      contents: (#(
+        "---", "tracker:", "  kind: linear", "  api_key: $WATCHER_TEST_KEY", "  project_slug: test",
+        "---", "prompt"
+      ) join: nl
+      )
     path

@@ -55,19 +55,13 @@ TestCase subclass: WorkspaceManagerTest
     self assert: path1 equals: path2
 
   testAfterCreateHookRuns =>
-    wm := WorkspaceManager new: #{
-      #root => self.tmpDir,
-      #hooksAfterCreate => "touch hook_ran.txt"
-    }
+    wm := WorkspaceManager new: #{#root => self.tmpDir, #hooksAfterCreate => "touch hook_ran.txt"}
     result := wm createForIssue: "HOOK-1"
     self assert: result isOk
     self assert: (File exists: self.tmpDir ++ "/HOOK-1/hook_ran.txt")
 
   testAfterCreateHookOnlyOnNew =>
-    wm := WorkspaceManager new: #{
-      #root => self.tmpDir,
-      #hooksAfterCreate => "touch hook_ran2.txt"
-    }
+    wm := WorkspaceManager new: #{#root => self.tmpDir, #hooksAfterCreate => "touch hook_ran2.txt"}
     // First call creates
     wm createForIssue: "HOOK-2"
     self assert: (File exists: self.tmpDir ++ "/HOOK-2/hook_ran2.txt")
@@ -78,19 +72,13 @@ TestCase subclass: WorkspaceManagerTest
     self deny: (File exists: self.tmpDir ++ "/HOOK-2/hook_ran2.txt")
 
   testBeforeRunHook =>
-    wm := WorkspaceManager new: #{
-      #root => self.tmpDir,
-      #hooksBeforeRun => "echo ok"
-    }
+    wm := WorkspaceManager new: #{#root => self.tmpDir, #hooksBeforeRun => "echo ok"}
     wm createForIssue: "HOOK-3"
     result := wm runBeforeRun: self.tmpDir ++ "/HOOK-3"
     self assert: result isOk
 
   testAfterRunHook =>
-    wm := WorkspaceManager new: #{
-      #root => self.tmpDir,
-      #hooksAfterRun => "echo done"
-    }
+    wm := WorkspaceManager new: #{#root => self.tmpDir, #hooksAfterRun => "echo done"}
     wm createForIssue: "HOOK-4"
     result := wm runAfterRun: self.tmpDir ++ "/HOOK-4"
     self assert: result isOk

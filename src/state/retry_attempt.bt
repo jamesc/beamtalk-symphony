@@ -14,11 +14,11 @@ typed Value subclass: RetryAttempt
   /// Computes exponential backoff delay: min(10s * 2^(attempt-1), maxMs),
   /// via stdlib RetryPolicy.
   class backoffMs: attempt :: Integer maxMs: maxMs :: Integer -> Integer =>
-    (RetryPolicy
-      new: #{
-        #initialInterval => 10000,
-        #backoffCoefficient => 2.0,
-        #maximumInterval => maxMs
-      }) intervalForAttempt: attempt
+    (RetryPolicy new: #{
+      #initialInterval => 10000,
+      #backoffCoefficient => 2.0,
+      #maximumInterval => maxMs
+    }
+    ) intervalForAttempt: attempt
 
   class continuationDelayMs -> Integer => 1000

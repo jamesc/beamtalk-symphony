@@ -4,67 +4,39 @@
 TestCase subclass: AgentRunnerTest
 
   testFirstTurnPromptRendering =>
-    issue := Issue new: #{
-      #identifier => "BT-1",
-      #title => "Fix bug",
-      #id => "abc"
-    }
+    issue := Issue new: #{#identifier => "BT-1", #title => "Fix bug", #id => "abc"}
     lb := "\{"
     rb := "}"
-    template := lb
-      ++ lb
-      ++ " issue.identifier "
-      ++ rb
-      ++ rb
-      ++ ": "
-      ++ lb
-      ++ lb
-      ++ " issue.title "
-      ++ rb
-      ++ rb
-    result := PromptRenderer
-      render: template
-      issue: issue
-      attempt: nil
+    template := lb ++ lb ++ " issue.identifier " ++ rb ++ rb ++ ": " ++ lb ++ lb ++ " issue.title "
+      ++ rb ++ rb
+    result := PromptRenderer render: template issue: issue attempt: nil
     self assert: (self assertOk: result) equals: "BT-1: Fix bug"
 
   testContinuationPromptFormat =>
     turnNumber := 3
-    prompt := "Continue working on this issue. This is turn "
-      ++ turnNumber displayString
-      ++ "."
+    prompt := "Continue working on this issue. This is turn " ++ turnNumber displayString ++ "."
     self assert: (prompt includesSubstring: "turn 3")
     self assert: (prompt includesSubstring: "Continue")
 
   testFirstTurnPromptWithAttempt =>
     issue := Issue new: #{#identifier => "X-1", #title => "Task", #id => "x"}
-    result := PromptRenderer
-      render: "Work on it"
-      issue: issue
-      attempt: 2
+    result := PromptRenderer render: "Work on it" issue: issue attempt: 2
     self assert: (self assertOk: result) equals: "Work on it"
 
   // --- Backend selection (BT-4155) ---
   testBackendDefaultsToCodex =>
     config := ResolvedConfig new: #{}
-    backend := AgentRunner
-      backendFor: config
-      workspacePath: "/tmp"
-      onEvent: nil
+    backend := AgentRunner backendFor: config workspacePath: "/tmp" onEvent: nil
     self assert: (backend isKindOf: CodexClient)
     self assert: backend stop equals: #ok
 
   testBackendSelectsClaude =>
-    config := ResolvedConfig
-      new: #{
-        #agentBackend => "claude",
-        #claudeCommand => "echo hello",
-        #claudePermissionMode => "dontAsk"
-      }
-    backend := AgentRunner
-      backendFor: config
-      workspacePath: "/tmp"
-      onEvent: nil
+    config := ResolvedConfig new: #{
+      #agentBackend => "claude",
+      #claudeCommand => "echo hello",
+      #claudePermissionMode => "dontAsk"
+    }
+    backend := AgentRunner backendFor: config workspacePath: "/tmp" onEvent: nil
     self assert: (backend isKindOf: ClaudeBackend)
     self assert: backend stop equals: #ok
 
@@ -99,49 +71,31 @@ TestCase subclass: AgentRunnerTest
     fakeClaude := root ++ "/fake_claude.sh"
     File
       writeAll: fakeClaude
-      contents: "#!/bin/sh"
-        ++ nl
-        ++ "echo $$ > "
-        ++ pidFile
-        ++ nl
-        ++ "echo '\{""type"":""system"",""subtype"":""hook_started""}'"
-        ++ nl
-        ++ "read -r line"
-        ++ nl
-        ++ "echo '\{""type"":""assistant"",""message"":""boom""}'"
-        ++ nl
-        ++ "cat > /dev/null"
-        ++ nl
-        ++ nl
+      contents: "#!/bin/sh" ++ nl ++ "echo $$ > " ++ pidFile ++ nl
+        ++ "echo '\{""type"":""system"",""subtype"":""hook_started""}'" ++ nl ++ "read -r line"
+        ++ nl ++ "echo '\{""type"":""assistant"",""message"":""boom""}'" ++ nl ++ "cat > /dev/null"
+        ++ nl ++ nl
     (Erlang file) change_mode: fakeClaude mode: 8r755
-    config := ResolvedConfig
-      new: #{
-        #agentBackend => "claude",
-        #claudeCommand => fakeClaude,
-        #claudeReadTimeoutMs => 5000,
-        #workspaceRoot => root ++ "/workspaces",
-        #hooksAfterRun => "touch " ++ afterRunMarker
-      }
+    config := ResolvedConfig new: #{
+      #agentBackend => "claude",
+      #claudeCommand => fakeClaude,
+      #claudeReadTimeoutMs => 5000,
+      #workspaceRoot => root ++ "/workspaces",
+      #hooksAfterRun => "touch " ++ afterRunMarker
+    }
     File mkdirAll: root ++ "/workspaces"
-    runner := AgentRunner
-      spawnWith: #{
-        #issue => (Issue new: #{
-          #identifier => "BT-1",
-          #title => "T",
-          #id => "x"
-        }),
-        #attempt => 1,
-        #config => config,
-        #workspaceManager => (WorkspaceManager fromConfig: config),
-        #linearClient => LinearClient new,
-        #promptTemplate => "Work on it",
-        #onEvent => [:event |
-          (event at: "method" ifAbsent: [
-            nil
-          ]) =:= "assistant" ifTrue: [self error: "turn loop boom"]
-        ],
-        #turnNumber => 0
-      }
+    runner := AgentRunner spawnWith: #{
+      #issue => (Issue new: #{#identifier => "BT-1", #title => "T", #id => "x"}),
+      #attempt => 1,
+      #config => config,
+      #workspaceManager => (WorkspaceManager fromConfig: config),
+      #linearClient => LinearClient new,
+      #promptTemplate => "Work on it",
+      #onEvent => [:event |
+        (event at: "method" ifAbsent: [nil]) =:= "assistant" ifTrue: [self error: "turn loop boom"]
+      ],
+      #turnNumber => 0
+    }
     raised := ""
     [runner doRun] on: Error do: [:e | raised := e displayString]
     // The original exception still propagates.
@@ -156,11 +110,10 @@ TestCase subclass: AgentRunnerTest
   waitForExit: pidFile :: String -> Boolean =>
     pid := ((File readAll: pidFile) unwrap) trim
     attempts := 0
-    [(self isAlive: pid) and: [attempts < 50]]
-      whileTrue: [
-        Erlang timer sleep: 100
-        attempts := attempts + 1
-      ]
+    [(self isAlive: pid) and: [attempts < 50]] whileTrue: [
+      Erlang timer sleep: 100
+      attempts := attempts + 1
+    ]
     (self isAlive: pid) not
 
   isAlive: pid :: String -> Boolean =>

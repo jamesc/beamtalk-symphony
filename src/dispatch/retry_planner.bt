@@ -15,30 +15,27 @@ typed Value subclass: RetryPlanner
   /// A #normal exit means the turn loop finished cleanly — schedule a
   /// short continuation retry. Anything else is treated as an abnormal
   /// exit and backs off exponentially based on the entry's prior attempt.
-  class planForExitReason: reason :: Object entry: entry :: RunningEntry maxBackoffMs: maxMs :: Integer -> RetryPlan =>
-    reason == #normal
-      ifTrue: [
-        ^RetryPlan new: #{
-          #attempt => 1,
-          #delayMs => RetryAttempt continuationDelayMs,
-          #error => nil
-        }
-      ]
+  class planForExitReason: reason :: Object
+      entry: entry :: RunningEntry
+      maxBackoffMs: maxMs :: Integer -> RetryPlan =>
+    reason == #normal ifTrue: [
+      ^RetryPlan new: #{#attempt => 1, #delayMs => RetryAttempt continuationDelayMs, #error => nil}
+    ]
     nextAttempt := entry retryAttempt ifNil: [1] ifNotNil: [:n | n + 1]
-    RetryPlan
-      new: #{
-        #attempt => nextAttempt,
-        #delayMs => (RetryAttempt backoffMs: nextAttempt maxMs: maxMs),
-        #error => reason displayString
-      }
+    RetryPlan new: #{
+      #attempt => nextAttempt,
+      #delayMs => (RetryAttempt backoffMs: nextAttempt maxMs: maxMs),
+      #error => reason displayString
+    }
 
   /// Decides the next retry attempt after a reschedule itself fails
   /// (e.g. the candidate poll errored, or no dispatch slots are free).
-  class planForRescheduleAfter: retryEntry :: RetryAttempt maxBackoffMs: maxMs :: Integer error: errorMsg :: String -> RetryPlan =>
+  class planForRescheduleAfter: retryEntry :: RetryAttempt
+      maxBackoffMs: maxMs :: Integer
+      error: errorMsg :: String -> RetryPlan =>
     nextAttempt := retryEntry attempt + 1
-    RetryPlan
-      new: #{
-        #attempt => nextAttempt,
-        #delayMs => (RetryAttempt backoffMs: nextAttempt maxMs: maxMs),
-        #error => errorMsg
-      }
+    RetryPlan new: #{
+      #attempt => nextAttempt,
+      #delayMs => (RetryAttempt backoffMs: nextAttempt maxMs: maxMs),
+      #error => errorMsg
+    }

@@ -21,12 +21,15 @@ typed Value subclass: TokenUsage
       |> mapField: #total to: "total_tokens"
 
   /// Applies absolute token totals from a codex event, replacing current values.
-  applyAbsolute: newInput :: Integer output: newOutput :: Integer total: newTotal :: Integer -> TokenUsage =>
+  applyAbsolute: newInput :: Integer
+      output: newOutput :: Integer
+      total: newTotal :: Integer -> TokenUsage =>
     ((self withInput: newInput) withOutput: newOutput) withTotal: newTotal
 
   /// Snapshots current values as the last-reported baseline for delta computation.
   markReported -> TokenUsage =>
-    ((self withLastReportedInput: self input) withLastReportedOutput: self output) withLastReportedTotal: self total
+    ((self withLastReportedInput: self input) withLastReportedOutput: self output)
+      withLastReportedTotal: self total
 
   inputDelta -> Integer => self input - self lastReportedInput
 

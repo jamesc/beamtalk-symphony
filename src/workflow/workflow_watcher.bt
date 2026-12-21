@@ -1,22 +1,20 @@
 // Copyright 2026 James Casey
 // SPDX-License-Identifier: Apache-2.0
 
+/// The callback `WorkflowWatcher` calls with the reloaded config and prompt.
+type ReloadCallback = Block(ResolvedConfig, String, Object)
 /// WorkflowWatcher — polls WORKFLOW.md for modification time changes
 /// and triggers a config/prompt reload callback on change.
 typed Actor subclass: WorkflowWatcher
   state: path :: String
   state: lastModified :: DateTime | Nil = nil
   state: pollIntervalMs :: Integer = 5000
-  state: onReload :: Block(ResolvedConfig, String, Object) | Nil = nil
+  state: onReload :: ReloadCallback | Nil = nil
   state: lastReloadError :: String | Nil = nil
 
   /// Starts polling the given path for changes, calling callback on reload.
-  class start: path :: String onReload: callback :: Block(ResolvedConfig, String, Object) -> WorkflowWatcher =>
-    watcher := self spawnWith: #{
-      #path => path,
-      #onReload => callback,
-      #pollIntervalMs => 5000
-    }
+  class start: path :: String onReload: callback :: ReloadCallback -> WorkflowWatcher =>
+    watcher := self spawnWith: #{#path => path, #onReload => callback, #pollIntervalMs => 5000}
     watcher schedulePoll!
     watcher
 
@@ -24,7 +22,7 @@ typed Actor subclass: WorkflowWatcher
   initialize -> Nil => self schedulePoll!
 
   /// Sets the reload callback (used by supervisor initialize: to wire children).
-  onReload: callback :: Block(ResolvedConfig, String, Object) -> Block(ResolvedConfig, String, Object) =>
+  onReload: callback :: ReloadCallback -> ReloadCallback =>
     self.onReload := callback
 
   schedulePoll -> Timer =>
@@ -39,11 +37,10 @@ typed Actor subclass: WorkflowWatcher
       ]
       ifFalse: [modTime /= self.lastModified]
 
-    changed
-      ifTrue: [
-        self.lastModified := modTime
-        self doReload
-      ]
+    changed ifTrue: [
+      self.lastModified := modTime
+      self doReload
+    ]
 
     self schedulePoll!
 
@@ -58,10 +55,9 @@ typed Actor subclass: WorkflowWatcher
         configResult := Config resolve: (wf at: "config")
         configResult isError
           ifTrue: [
-            Logger error: "workflow reload validation failed" metadata: #{
-              "path" => self.path,
-              "error" => configResult error displayString
-            }
+            Logger
+              error: "workflow reload validation failed"
+              metadata: #{"path" => self.path, "error" => configResult error displayString}
             configResult error displayString
           ]
           ifFalse: [
@@ -75,24 +71,21 @@ typed Actor subclass: WorkflowWatcher
                 ]
                   on: Error
                   do: [:e |
-                    Logger error: "workflow reload delivery failed" metadata: #{
-                      "path" => self.path,
-                      "error" => e message
-                    }
+                    Logger
+                      error: "workflow reload delivery failed"
+                      metadata: #{"path" => self.path, "error" => e message}
                     e message
                   ]
               ]
-            delivered isNil ifTrue: [
-              Logger info: "workflow reloaded" metadata: #{"path" => self.path}
-            ]
+            delivered isNil
+              ifTrue: [Logger info: "workflow reloaded" metadata: #{"path" => self.path}]
             delivered
           ]
       ]
       ifError: [:e |
-        Logger error: "workflow reload failed" metadata: #{
-          "path" => self.path,
-          "error" => e displayString
-        }
+        Logger
+          error: "workflow reload failed"
+          metadata: #{"path" => self.path, "error" => e displayString}
         e displayString
       ]
     self.lastReloadError := outcome

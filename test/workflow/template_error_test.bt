@@ -19,9 +19,9 @@ TestCase subclass: TemplateErrorTest
     self assert: (err detail displayString includesSubstring: "; ")
 
   testFromLiquidUndefinedVariableIsRenderError =>
-    rendered := (Liquid parse: "\{\{ nope }}") unwrap render: #{} options: #{
-      #strictVariables => true
-    }
+    rendered := (Liquid parse: "\{\{ nope }}") unwrap
+      render: #{}
+      options: #{#strictVariables => true}
     self assert: rendered isError
     self assert: (TemplateError fromLiquid: rendered error) kind equals: "render_error"
 
@@ -33,9 +33,7 @@ TestCase subclass: TemplateErrorTest
     self assert: (TemplateError fromLiquid: parsed error) kind equals: "parse_error"
 
   testTokenLimitIsParseError =>
-    many := "\{\{ x"
-      ++ ((1 to: 600) inject: "" into: [:acc :_i | acc ++ " | upcase"])
-      ++ " }}"
+    many := "\{\{ x" ++ ((1 to: 600) inject: "" into: [:acc :_i | acc ++ " | upcase"]) ++ " }}"
     parsed := Liquid parse: many
     self assert: parsed isError
     self assert: parsed error kind equals: #limit
