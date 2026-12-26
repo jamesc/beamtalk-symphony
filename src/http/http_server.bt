@@ -12,7 +12,7 @@ typed Actor subclass: HttpServer
   state: port :: Integer
   state: refs :: Ets(Symbol, Snapshot)
 
-  class supervisionPolicy -> Symbol => #permanent
+  class supervisionPolicy -> RestartStrategy => #permanent
 
   /// Starts the HTTP server on the given port.
   class start: port :: Integer -> HttpServer => self spawnWith: #{#port => port}

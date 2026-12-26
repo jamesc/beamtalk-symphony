@@ -8,7 +8,7 @@ typed Supervisor subclass: SymphonySupervisor
 
   class start -> Result(Self, Error) => self supervise
 
-  strategy -> Symbol => #oneForOne
+  strategy -> SupervisionStrategy => #oneForOne
 
   /// Builds the child spec list: loads .env, parses WORKFLOW.md, creates clients.
   /// This is the only method that reads .env and WORKFLOW.md. The runtime sends
