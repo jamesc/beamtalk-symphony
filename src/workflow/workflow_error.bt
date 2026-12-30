@@ -8,7 +8,7 @@ typed AgentError subclass: WorkflowError
   class missingFile: path :: String -> WorkflowError =>
     self new: #{#kind => "missing_file", #path => path}
 
-  class parseError: detail :: Object -> WorkflowError =>
+  class parseError: detail :: String -> WorkflowError =>
     self new: #{#kind => "parse_error", #detail => detail}
 
   class invalidFrontMatter: detail :: String -> WorkflowError =>

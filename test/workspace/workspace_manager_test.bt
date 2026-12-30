@@ -83,6 +83,42 @@ TestCase subclass: WorkspaceManagerTest
     result := wm runAfterRun: self.tmpDir ++ "/HOOK-4"
     self assert: result isOk
 
+  testHookWithNonZeroExitCodeFails =>
+    wm := WorkspaceManager new: #{#root => self.tmpDir, #hooksBeforeRun => "echo out; exit 3"}
+    result := wm runBeforeRun: self.tmpDir
+    self assert: result isError
+    self assert: result error kind equals: "hook_error"
+    self assert: result error exitCode equals: 3
+    self assert: result error output equals: "out"
+
+  // The hook's parent is the helper process that reports its exit code, one
+  // per subprocess. Killing it leaves the exit code nil.
+  testHookWithMissingExitCodeFails =>
+    wm := WorkspaceManager new: #{#root => self.tmpDir, #hooksBeforeRun => "kill -9 $PPID"}
+    result := wm runBeforeRun: self.tmpDir
+    self assert: result isError
+    self
+      assert: result error kind
+      equals: "hook_exit_unknown"
+    self
+      assert: result error exitCode
+      equals: nil
+    self
+      assert: result error displayString
+      equals: "WorkspaceError(hook_exit_unknown): no exit code reported for: kill -9 $PPID"
+
+  testAfterCreateHookWithMissingExitCodeRemovesWorkspace =>
+    wm := WorkspaceManager new: #{#root => self.tmpDir, #hooksAfterCreate => "kill -9 $PPID"}
+    result := wm createForIssue: "HOOK-5"
+    self assert: result isError
+    self
+      assert: result error kind
+      equals: "hook_after_create"
+    self
+      assert: result error detail
+      equals: "WorkspaceError(hook_exit_unknown): no exit code reported for: kill -9 $PPID"
+    self deny: (File isDirectory: self.tmpDir ++ "/HOOK-5")
+
   testCwdValidation =>
     wm := WorkspaceManager new: #{#root => self.tmpDir}
     wsPath := wm workspacePath: "VAL-1"

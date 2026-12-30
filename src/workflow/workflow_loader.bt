@@ -41,9 +41,10 @@ typed Object subclass: WorkflowLoader
     // Parse YAML
     yamlText trim isEmpty ifTrue: [^Result ok: #{"config" => #{}, "prompt_template" => promptBody}]
 
-    ((Yaml parse: yamlText) mapError: [:e | WorkflowError parseError: e]) andThen: [:config |
-      config match: [
-        d :: Dictionary -> Result ok: #{"config" => d, "prompt_template" => promptBody};
-        _ -> Result error: (WorkflowError invalidFrontMatter: config class name)
+    ((Yaml parse: yamlText) mapError: [:e | WorkflowError parseError: e displayString])
+      andThen: [:config |
+        config match: [
+          d :: Dictionary -> Result ok: #{"config" => d, "prompt_template" => promptBody};
+          _ -> Result error: (WorkflowError invalidFrontMatter: config class name)
+        ]
       ]
-    ]

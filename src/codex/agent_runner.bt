@@ -26,7 +26,7 @@ typed Actor subclass: AgentRunner
       workspaceManager: wm :: WorkspaceManager
       linearClient: lc :: LinearClient
       promptTemplate: pt :: String
-      onEvent: callback :: Block -> AgentRunner =>
+      onEvent: callback :: Block(Dictionary, Object) -> AgentRunner =>
     runner := self spawnWith: #{
       #issue => issue,
       #attempt => attempt,
