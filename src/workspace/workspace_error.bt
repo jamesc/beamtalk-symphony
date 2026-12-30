@@ -15,10 +15,10 @@ typed AgentError subclass: WorkspaceError
       root: root :: String -> WorkspaceError =>
     self new: #{#kind => "invalid_path", #detail => detail, #workspace => ws, #root => root}
 
-  class createError: detail :: Object -> WorkspaceError =>
+  class createError: detail :: String -> WorkspaceError =>
     self new: #{#kind => "create_error", #detail => detail}
 
-  class hookFailed: detail :: Object phase: phase :: String -> WorkspaceError =>
+  class hookFailed: detail :: String phase: phase :: String -> WorkspaceError =>
     self new: #{#kind => "hook_" ++ phase, #detail => detail}
 
   class hookError: detail :: String
@@ -26,8 +26,17 @@ typed AgentError subclass: WorkspaceError
       output: output :: String -> WorkspaceError =>
     self new: #{#kind => "hook_error", #detail => detail, #exitCode => exitCode, #output => output}
 
+  /// The hook's exit code was never reported, so whether it succeeded is
+  /// unknown. `exitCode` stays nil.
+  class hookExitUnknown: script :: String output: output :: String -> WorkspaceError =>
+    self new: #{
+      #kind => "hook_exit_unknown",
+      #detail => "no exit code reported for: " ++ script,
+      #output => output
+    }
+
   class invalidCwd: expected :: String actual: actual :: String -> WorkspaceError =>
     self new: #{#kind => "invalid_cwd", #expected => expected, #actual => actual}
 
-  class pathResolutionFailed: detail :: Object -> WorkspaceError =>
+  class pathResolutionFailed: detail :: String -> WorkspaceError =>
     self new: #{#kind => "path_resolution_failed", #detail => detail}

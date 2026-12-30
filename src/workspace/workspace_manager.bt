@@ -103,7 +103,8 @@ typed Value subclass: WorkspaceManager
     alreadyExists := File isDirectory: wsPath
     alreadyExists ifFalse: [
       mkResult := File mkdirAll: wsPath
-      mkResult isError ifTrue: [^Result error: (WorkspaceError createError: mkResult error)]
+      mkResult isError
+        ifTrue: [^Result error: (WorkspaceError createError: mkResult error displayString)]
     ]
 
     createdNow := alreadyExists not
@@ -114,7 +115,8 @@ typed Value subclass: WorkspaceManager
         hookResult := self runHook: self.hooksAfterCreate inDir: wsPath
         hookResult isError ifTrue: [
           File deleteAll: wsPath
-          ^Result error: (WorkspaceError hookFailed: hookResult error phase: "after_create")
+          ^Result
+            error: (WorkspaceError hookFailed: hookResult error displayString phase: "after_create")
         ]
       ]
     ]
@@ -140,21 +142,28 @@ typed Value subclass: WorkspaceManager
     self.hooksBeforeRemove isEmpty ifTrue: [^Result ok: ""]
     self runHook: self.hooksBeforeRemove inDir: wsPath
 
+  /// Runs `script` with `/bin/sh` in `dir` and answers its output.
+  ///
+  /// Only exit code 0 is success. The exit code is nil when the helper process
+  /// that runs the script ended before reporting one (killed, for example):
+  /// the script may have failed or stopped halfway, so that is an error of its
+  /// own kind (`hook_exit_unknown`), not a success and not a script failure.
   runHook: script :: String inDir: dir :: String -> Result(String, WorkspaceError) =>
     procResult := [Subprocess open: "/bin/sh" args: #("-c", script) dir: dir]
       on: Error
       do: [:e | ^Result error: (WorkspaceError hookFailed: e message phase: "launch")]
-    (procResult mapError: [:e | WorkspaceError hookFailed: e phase: "launch"]) andThen: [:proc |
-      // Read all output and wait for exit
-      output := (proc lines asList) join: (String fromCodePoint: 10)
-      exitCode := proc exitCode
-      proc close
-      exitCode == 0
-        ifTrue: [Result ok: output]
-        ifFalse: [
-          Result error: (WorkspaceError hookError: script exitCode: exitCode output: output)
+    (procResult mapError: [:e | WorkspaceError hookFailed: e displayString phase: "launch"])
+      andThen: [:proc |
+        // Read all output and wait for exit
+        output := (proc lines asList) join: (String fromCodePoint: 10)
+        exitCode := proc exitCode
+        proc close
+        exitCode match: [
+          nil -> Result error: (WorkspaceError hookExitUnknown: script output: output);
+          0 -> Result ok: output;
+          code -> Result error: (WorkspaceError hookError: script exitCode: code output: output)
         ]
-    ]
+      ]
 
   // --- Cleanup ---
 

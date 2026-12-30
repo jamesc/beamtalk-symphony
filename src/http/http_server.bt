@@ -21,6 +21,7 @@ typed Actor subclass: HttpServer
   terminate: _reason :: Object -> Nil =>
     (self hasField: #server) ifTrue: [self.server stop]
     self.refs isNil ifFalse: [[self.refs delete] on: Error do: [:e | nil]]
+    nil
 
   /// Lifecycle hook — starts the HTTP listener after spawn.
   initialize -> Nil =>
